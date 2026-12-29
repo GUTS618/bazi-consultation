@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BaziRound2Critique",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "critique_of_peer",
+    "self_reflection_and_corrections",
+    "revised_pattern_category",
+    "revised_pattern_status",
+    "revised_favorable_wuxing",
+    "revised_unfavorable_wuxing",
+    "revised_tomb_verdict",
+    "revised_luck_2026_rating",
+    "final_position_summary"
+  ],
+  "properties": {
+    "critique_of_peer": {
+      "type": "string",
+      "description": "针对另一模型初诊结论的严苛质询：指出其是否漏看刑害克破冲合、错判墓库开闭、忽视调候急务或误认假神病药，抑或哪些论据确有道理"
+    },
+    "self_reflection_and_corrections": {
+      "type": "string",
+      "description": "复核排盘客观事实后对自身首轮推演的自省与修正说明（若有疏漏须坦诚订正，若维持原判须给出压倒性典籍与干支证据）"
+    },
+    "revised_pattern_category": {
+      "type": "string",
+      "description": "二轮复核后的格局定名"
+    },
+    "revised_pattern_status": {
+      "type": "string",
+      "enum": ["成格", "成中有疵", "败格有救", "破格", "外格/从化格", "普通格局"],
+      "description": "二轮复核后的格局成败定性"
+    },
+    "revised_favorable_wuxing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["木", "火", "土", "金", "水"]
+      },
+      "description": "二轮复核后的核心喜用神五行列表"
+    },
+    "revised_unfavorable_wuxing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["木", "火", "土", "金", "水"]
+      },
+      "description": "二轮复核后的核心忌神五行列表"
+    },
+    "revised_tomb_verdict": {
+      "type": "string",
+      "enum": [
+        "原局无墓库",
+        "得库蓄藏待冲发用",
+        "墓库已开得用",
+        "入墓受困闭塞",
+        "刑冲坏库损根",
+        "吉凶互见"
+      ],
+      "description": "二轮复核后的四墓库定性"
+    },
+    "revised_luck_2026_rating": {
+      "type": "string",
+      "enum": ["大吉", "小吉", "平", "吉凶参半", "小凶", "大凶"],
+      "description": "二轮复核后的重点流年（默认2026丙午年）总体吉凶定级"
+    },
+    "final_position_summary": {
+      "type": "string",
+      "description": "经交叉攻防后的最终定案结论及供命主对照验盘的分水岭事件"
+    }
+  }
+}

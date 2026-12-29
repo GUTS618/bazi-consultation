@@ -1,0 +1,18 @@
+[project]
+name = "bazi-consultation"
+version = "0.1.0"
+description = "Deterministic Chinese Bazi engine and Gemini+Codex dual-blind consultation workflow"
+requires-python = ">=3.12"
+dependencies = [
+    "lunar-python>=1.4.0",
+    "jsonschema>=4.22.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
