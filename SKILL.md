@@ -35,12 +35,12 @@ uv run "<SKILL_DIR>/scripts/codex_consult.py" init `
    - [classical_framework.md](./references/classical_framework.md)（《渊海子平/子平真诠》《滴天髓》《神峰通考》《三命通会》及 2026 丙午流年专法）
    - [tomb_longevity_shensha.md](./references/tomb_longevity_shensha.md)（四墓库开闭入墓、十二长生双轨、神煞空亡随喜忌转化法则）
    - [round1_diagnosis.schema.json](./schemas/round1_diagnosis.schema.json)
-2. 后台启动 Codex 独立盲测：
+2. **主模型独立盲写落盘**：在调用 Codex **之前**，你必须依据 `chart.json` 与两份典籍准则独立完成全部六大维度推演（`model_role` 设为 `"gemini"`），将严格符合 `round1_diagnosis.schema.json` 的 JSON 写入 `<SESSION_DIR>/gemini_round1.json`。
+3. 主模型初诊落盘后启动 Codex 独立盲测：
    ```powershell
    $env:PYTHONIOENCODING = "utf-8"
    uv run "<SKILL_DIR>/scripts/codex_consult.py" round1 --session "<SESSION_DIR>" --timeout 180
    ```
-3. **主模型独立盲写落盘**：在读取 `codex_round1.json` **之前**，你必须依据 `chart.json` 与两份典籍准则独立完成全部六大维度推演（`model_role` 设为 `"gemini"`），将严格符合 `round1_diagnosis.schema.json` 的 JSON 写入 `<SESSION_DIR>/gemini_round1.json`。
 - **完成判准**：`gemini_round1.json` 已先于读取 Codex 结果写入磁盘，且后台 `codex_consult.py round1` 已成功产出 `codex_round1.json`（若 Codex 鉴权或网络报错，读取 `.error.json` 如实向用户报告错误原因，同时保留确定性排盘与我方完整推演）。
 
 ### Step 3：四轴分歧比对与二次交叉挑刺（`compare` & 按需 `round2`）

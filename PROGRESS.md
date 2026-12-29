@@ -1,0 +1,54 @@
+# 中西方多术数确定性排盘与双模型交叉会诊平台
+STATUS: IN PROGRESS
+
+## 每轮执行规程
+先查本文件、git status、git log -n 5 --oneline。若下列 25 项全勾选，且顶部状态为 ALL PHASES COMPLETED & VERIFIED 并有最终全量实测通过记录，只报告“所有阶段已完成并验证通过，本次定时巡检无需改动”。在 feat/multi-divination 分支续接，遇未完成改动先跑测试诊断，保留有效工作。每轮优先完成首个未完成阶段，过长时仅提交已验证子项。
+逐模块先写失败测试，确认 RED 后实现 GREEN。先 uv run pytest -v 全绿，再真实 CLI、服务或文件实测，检查退出码、UTF-8 内容与准确性，审计隐私与协议后记录命令、结果并勾选、提交。禁止只跑 mock、跳过失败、无意义提交或发布未验证的完成声明。
+保留原 27 项测试和旧 CLI、导入接口。仅新增 MIT/BSD/Apache-2.0 依赖，审查传递依赖，禁 GPL/AGPL、kerykeion、pyswisseph、swisseph。排盘用确定性 Python，随机用 secrets，禁止心算或机械打分判强弱吉凶。新增两轮 Schema 全部接入 tests/test_schemas.py 递归检查，object 禁止额外属性且 required 覆盖全部属性，禁止 minItems/maxItems/minLength 等。文件及子进程 UTF-8，虚拟样例，不存个人信息、本机绝对路径、凭证或会话。温和非宿命表达，医疗、投资、心理危机引导专业支持。
+
+## Phase 1 通用内核与全球时空
+- [x] 1.1 core/protocol.py 定义 ChartPacket、DivinationEngine 与 EngineRegistry。
+- [ ] 1.2 core/geo_time.py 全球坐标、timezonefinder、zoneinfo 历史 IANA 时区、UTC、真太阳时，保留中国城市及旧接口。
+- [ ] 1.3 core/council.py 快速单模型与双盲深度会诊，主模型落盘、角色非空门禁、分歧比较、二轮质询、跨平台 Codex 及超时进程树清理。
+- [x] 1.4 engines/bazi 首个插件，保留 scripts/bazi_engine.py、scripts/codex_consult.py。
+- [x] 1.5 全量测试、旧 CLI 和注册表 bazi 实排验证。
+
+## Phase 2 东方双核心
+- [ ] 2.1 engines/ziwei 参考 MIT iztro，纯 Python 公农历真太阳时、十二宫、十四主星、六吉六煞、禄存天马红鸾天喜、生年与宫干飞星禄权科忌、三方四正夹宫、十年大限流年。references/ziwei_framework.md 三合飞星合参、双轮严格 Schema、至少十组标准黄金盘全部匹配。
+- [ ] 2.2 engines/liuyao 铜钱、时间、报数、指定卦，本变互、京房纳甲、世应六亲六神、月建日辰旺衰旬空伏神、进退神、动爻生克冲合与三合局。references/liuyao_framework.md 增删卜易及卜筮正宗、双轮严格 Schema。
+- [ ] 2.3 全量测试与两类真实 CLI 各生成 chart.json、chart.md，中文完整、递归校验通过。
+
+## Phase 3 西方双核心
+- [ ] 3.1 engines/astrology 使用 MIT astronomy-engine 与 geo_time，日月至冥王星十星、南北交点、ASC/MC 黄经星座度数、Whole Sign/Placidus、庙旺落陷、合冲刑拱六合及容许度、行运、太阳返照、临界预警。references/astrology_framework.md 古典与现代心理合参、双轮严格 Schema。
+- [ ] 3.2 engines/tarot 韦特 78 张大小阿卡纳花色元素数字正逆牌义，secrets 洗抽及固定测试 seed，圣三角、二选一、凯尔特十字、关系牌阵，牌位权重、元素统计、数字及大牌共鸣矩阵。references/tarot_framework.md 与双轮严格 Schema。
+- [ ] 3.3 全量测试、J2000 等标准历元日月上升误差各 <0.05°、依赖锁审计、双 CLI 实排 JSON 与 Markdown。
+
+## Phase 4 三盘共振与离线报告
+- [ ] 4.1 core/cross_validate.py 一次生辰地点并行八字紫微占星，cross_chart.json/md 结构事实及同年行运流年大限对齐表，cross_round1/2 严格 Schema 提炼共振与独有视角。
+- [ ] 4.2 core/html_report.py 纯 Python 离线单文件，水墨四柱色卡、可点击十二宫、六爻本变 SVG、交互星盘行星相位 SVG、塔罗牌阵、双模型折叠、验盘打卡与免责。
+- [ ] 4.3 全量测试与六类真实 HTML 验证结构、SVG 渲染、无 CDN、无乱码。
+
+## Phase 5 一核多端
+- [ ] 5.1 interfaces/cli.py 统一 chart、consult、cross、render-html 覆盖五术与共振。
+- [ ] 5.2 interfaces/mcp_server.py 官方 mcp FastMCP 仅提供排盘起卦抽牌、跨盘汇总、报告渲染。
+- [ ] 5.3 interfaces/web_api.py FastAPI REST 与 SSE 会诊进度，fast/council、输入校验及安全护栏。
+- [ ] 5.4 SKILL.md 总路由、README.md 与 scripts/install_skill.py 全量同步 core、engines、interfaces、scripts、schemas、references 和技能文件。
+- [ ] 5.5 全量测试、TestClient 全 API 和 SSE、真实 MCP 工具列表调用、临时安装并从外部目录 uv run 独立执行。
+
+## Phase 6 全链路发布门禁
+- [ ] 6.1 uv run pytest -v 零失败零错误。
+- [ ] 6.2 虚拟 bazi、ziwei、liuyao、astrology、tarot、cross 六场景真实 CLI 与 render-html 生成有效 chart.json、chart.md、report.html。
+- [ ] 6.3 虚拟八字及占星或共振各一组真实双模型 init → round1 → compare → 按需 round2，Codex strict Schema 中文 JSON 合规。
+- [ ] 6.4 MCP 和 FastAPI 真实启动并响应请求。
+- [ ] 6.5 全仓本机路径、个人隐私、依赖与锁文件协议最终审计。
+- [ ] 6.6 逐项附全部命令及结果摘要，另起一行记录 FINAL E2E: PASS 或 FINAL E2E: FAIL，全部通过后才将顶部改为 STATUS: ALL PHASES COMPLETED & VERIFIED 并提交。
+
+## 验证记录
+
+### Phase 1 首轮检查点
+- 基线 25 通过、2 项 Windows 专用断言在 Linux 失败。保留 Windows 分支，POSIX 使用实际 shell 父子进程和独立进程组。先运行新测试确认缺少 core 模块及状态检查器，随后实现。Linux 下 `uv run pytest -v` 42 通过，0 失败，含原 27 项。Windows 尚未实机复测。
+- 虚拟输入。临时目录 d 内执行 `uv run scripts/bazi_engine.py --solar "2000-01-01 12:00" --gender male --city 北京 --target-year 2026 --out "$d/chart.json" --md "$d/chart.md"` 与 `uv run scripts/codex_consult.py init --solar "2000-01-01 12:00" --gender male --city 北京 --target-year 2026 --session "$d/session"` 均退出 0。
+- `uv run python -c 'from core.protocol import EngineRegistry; print(EngineRegistry().get("bazi").compute(solar="2000-01-01 12:00", gender="male", city="北京", target_year=2026).chart_data["pillars"] )'` 输出己卯、丙子、戊午、戊午。逐项比对两套 CLI 的 JSON 与 Markdown 和插件结果一致，真太阳时 11:41:48，无乱码。缺少 gemini_round1.json 时真实 round1 如期拦截，无结果文件。
+- 1.2 已实现坐标范围校验、显式 IANA、历史夏令时、fold 与空档、UTC 与真太阳时。实测 2000-01-01 当地 12:00 东京与纽约分别为 03:00、17:00 UTC。timezonefinder 代码 MIT，边界数据为 ODbL，未获例外授权前禁止增加该数据依赖。已支持外部已安装的查区接口，本机仅验证缺少该库时明确报错和显式时区回退，未验证自动查区，保留未勾选。
+- 隐私与协议检查：git diff --cached --check 通过，未检出用户目录绝对路径，未提交会话。锁文件仅新增 tzdata（Apache-2.0），既有 typing-extensions 为 PSF-2.0，无 GPL/AGPL 包。工作流 actionlint 校验通过。
+- 1.3 编排、门禁、独立临时目录、fast/council 路由及超时回收已实现。真实 `uv run scripts/codex_consult.py round1 --mode fast --session "$d/session" --timeout 120` 超时并回收进程，最小 Codex 探针确认代理 HTTP CONNECT 403，尚未获得真实模型 JSON。待允许网络访问后续验，禁止标记真实会诊通过。1.5 指定的回归与旧 CLI/注册表验收通过，Phase 1 整体待 1.2、1.3。

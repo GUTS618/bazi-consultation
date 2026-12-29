@@ -29,10 +29,10 @@
 6. **大运走势与当年重点流年专断**（默认自动锁定当前公历流年如 2026 丙午年，支持 `--target-year` 覆盖）
 
 ### 3. 双模型“真双盲初诊 → 分歧交叉挑刺 → 终审定案”（`scripts/codex_consult.py`）
-- **工程级防偷看门禁**：主模型必须先将自己的独立初诊落盘为 `gemini_round1.json`（且校验 `model_role` 与非空字段），调度器才允许执行 `compare`。
+- **工程级防偷看门禁**：主模型必须先将自己的独立初诊落盘为 `gemini_round1.json`（且校验 `model_role` 与非空字段），调度器才允许执行双盲 `round1` 和 `compare`。
 - **四轴分歧自动检测**：对比双方在①格局类型与成败、②核心喜用/忌神五行、③四墓库开闭定性、④重点流年吉凶定级上的差异，任一存在分歧即触发 `round2` 交叉挑刺，由 Codex 与主模型互查盲点与漏看的刑冲病药。
 - **严格 Structured Outputs Schema（`schemas/`）**：所有对象节点递归遵循 OpenAI 严格 JSON Schema 规范，确保 `codex exec --output-schema` 稳定输出结构化中文诊断。
-- **跨平台与 Windows 进程隔离**：自动适配 Windows `codex.cmd` 与类 Unix `codex`，采用文件句柄输入/日志重定向、`-c mcp_servers={}`、`-C <session_dir>` 与进程树超时回收，杜绝管道挂死与无关服务加载耗时。
+- **跨平台与 Windows 进程隔离**：自动适配 Windows `codex.cmd` 与类 Unix `codex`，采用临时文件输入与脱敏错误记录、`-c mcp_servers={}`、独立临时工作目录 与进程树超时回收，杜绝管道挂死与无关服务加载耗时。
 
 ---
 
@@ -108,7 +108,7 @@ uv run scripts/codex_consult.py init \
   --city "北京" \
   --question "综合分析事业财运与当年流年"
 
-# 2) 运行 Codex 首轮独立盲测（同时由主模型先独立落盘 ./sessions/demo/gemini_round1.json）
+# 2) 主模型先独立写入 ./sessions/demo/gemini_round1.json（model_role=gemini），再运行 Codex 首轮独立盲测
 uv run scripts/codex_consult.py round1 --session ./sessions/demo --timeout 180
 
 # 3) 防偷看校验与四轴分歧比对
@@ -117,6 +117,8 @@ uv run scripts/codex_consult.py compare --session ./sessions/demo
 # 4) 若存在分歧（needs_round2=true），启动第二轮交叉挑刺复核
 uv run scripts/codex_consult.py round2 --session ./sessions/demo --timeout 180
 ```
+
+单模型快速模式可在 init 后加 `round1 --mode fast --session ./sessions/demo`，只生成 `codex_fast.json`，不进入双盲比较。每次会诊使用独立新目录。两种模式都会向 Codex 提交问题和排盘内容，请先取得授权并去除身份信息。医疗、投资或心理危机请寻求相应专业支持。
 
 ### 4. 运行自动化测试
 
@@ -133,3 +135,19 @@ uv run pytest -v
 ## License
 
 MIT License — 详见 [LICENSE](./LICENSE)。
+
+### 插件与时区
+
+```python
+from datetime import datetime
+from core.protocol import EngineRegistry
+from core.geo_time import resolve_time
+
+chart = EngineRegistry().get("bazi").compute(solar="2000-01-01 12:00", city="北京")
+time = resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69, zone="Asia/Tokyo")
+print(chart.chart_data["pillars"], time.utc, time.true_solar)
+```
+
+传入当地钟表时间、纬度、东正西负经度和 IANA 时区。重复时刻用 fold=0/1 选第一次或第二次，跳时形成的空档会报错。UTC 为带时区的时刻，真太阳时为无时区钟表读数，均时差沿用原近似公式。原八字 CLI 的经度参数仍按东八区处理。
+
+若运行环境已另行配置 timezonefinder，可省略 zone 使用坐标查区。该项目的[边界数据](https://github.com/jannikmi/timezonefinder)受 ODbL 约束，默认安装不包含它。现代边界可能不适用于历史出生地，遇到变更请显式指定当时的时区。
