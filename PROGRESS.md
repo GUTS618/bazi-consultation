@@ -36,11 +36,11 @@ STATUS: IN PROGRESS
 - [x] 5.5 全量测试、TestClient 全 API 和 SSE、真实 MCP 工具列表调用、临时安装并从外部目录 uv run 独立执行。
 
 ## Phase 6 全链路发布门禁
-- [ ] 6.1 uv run pytest -v 零失败零错误。
-- [ ] 6.2 虚拟 bazi、ziwei、liuyao、astrology、tarot、cross 六场景真实 CLI 与 render-html 生成有效 chart.json、chart.md、report.html。
+- [x] 6.1 uv run pytest -v 零失败零错误。
+- [x] 6.2 虚拟 bazi、ziwei、liuyao、astrology、tarot、cross 六场景真实 CLI 与 render-html 生成有效 chart.json、chart.md、report.html。
 - [ ] 6.3 虚拟八字及占星或共振各一组真实双模型 init → round1 → compare → 按需 round2，Codex strict Schema 中文 JSON 合规。
-- [ ] 6.4 MCP 和 FastAPI 真实启动并响应请求。
-- [ ] 6.5 全仓本机路径、个人隐私、依赖与锁文件协议最终审计。
+- [x] 6.4 MCP 和 FastAPI 真实启动并响应请求。
+- [x] 6.5 全仓本机路径、个人隐私、依赖与锁文件协议最终审计。
 - [ ] 6.6 逐项附全部命令及结果摘要，另起一行记录 FINAL E2E: PASS 或 FINAL E2E: FAIL，全部通过后才将顶部改为 STATUS: ALL PHASES COMPLETED & VERIFIED 并提交。
 
 ## 验证记录
@@ -86,3 +86,12 @@ STATUS: IN PROGRESS
 - 真实宿主集成：从仓库根按 README 导出 PYTHONPATH 与 PYTHONIOENCODING，执行 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest checks -q`，4 通过。官方 MCP 客户端通过 stdio 真实启动服务，列出 7 个工具，逐一调用 6 类排盘并各自生成 HTML。FastAPI TestClient 验证 /health、六类 /chart、输入拦截、一次性凭证及 /consult。实际无 Codex 可执行文件的 SSE 路径返回 round1 → error，双轮成功事件顺序借助测试响应验证，不计真实模型通过。Starlette 对宿主 httpx 发出弃用提示。
 - MCP 1.29.0、FastAPI 0.141.1 和 Uvicorn 0.52.1 均为已有宿主提供的可选接口。未加入项目依赖或重新分发服务环境，另装完整 HTTP 栈会引入 MPL-2.0 的 certifi，默认锁定环境仅运行核心与 CLI。服务适配器使用方法及限制见 README。
 - 实测 `uv run scripts/install_skill.py --target "$tmp/skill"` 后进入临时目录执行 `uv run skill/interfaces/cli.py cross --solar "2000-01-01 12:00" --latitude 39.9 --longitude 116.4 --zone Asia/Shanghai --gender male --target-year 2026 --out cross`、`uv run skill/interfaces/cli.py render-html cross --session cross`，均为 0，产出三盘文件及离线 HTML。再用独立八字旧脚本与旧会诊 init 同输入比对 JSON，cmp 一致。
+
+### Phase 6 部分验收（未通过发布门禁）
+- 6.1 在 c0b0007 上复跑 `uv sync --locked` 和 `uv run pytest -v`，113 passed，0 failed，0 errors。宿主另跑 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest checks -q`，4 passed，1 项客户端弃用提示。
+- 6.2 在新的临时目录逐条重跑 Phase 4 所列六场景和六条 render-html 命令。18 个文件均非空、UTF-8 无乱码、JSON 含对应结构、Markdown 有标题，HTML 结构完整。并重新执行断网 Chromium 双宽度 12 次检查，全部通过。
+- 6.3 未通过。虚拟 bazi 与 cross 排盘成功，但 `uv run python -m interfaces.cli consult "$k" --stage round1 --session "$d/$k"` 均被缺少独立 gemini_round1.json 的门禁拦截，未生成 Codex 结果。本机无独立主模型接入，Codex 所需 chatgpt.com 仍返回代理 403。禁止代写或伪造主模型响应；需独立主模型与可用网络再执行两组真实命令并复核中文、结构及二轮条件。
+- 6.4 在宿主运行 `python3 -m pytest checks/test_services.py -q` 已覆盖 MCP 真实 stdio 进程和工具调用。另以 `python3 -m uvicorn interfaces.web_api:app --host 127.0.0.1 --port "$port" --no-access-log` 动态空闲端口启动，真实 TCP GET /health 和 POST /chart/cross（同 6.2 出生数据）均 200，丙午对齐并干净停止。
+- 6.5 全仓 git ls-files 枚举 71 个文件检查 UTF-8、用户目录绝对路径、私钥头与常见令牌格式，未发现命中或已提交会话。核查 pyproject.toml 与 uv.lock 及锁定版本许可证，无 GPL/AGPL。服务宿主的可选依赖边界见 Phase 5，扫描不能证明任意文本无隐私。
+- 剩余 1.2、1.3、6.3、6.6。待完成时重跑所有验收。当前状态保持 IN PROGRESS。
+FINAL E2E: FAIL
