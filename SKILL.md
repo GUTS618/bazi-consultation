@@ -32,3 +32,9 @@ description: 按需执行八字四柱、紫微斗数、六爻纳甲与梅花易�
 4. 输出中文报告，分列事实、时间口径、开放式核验问题、反例、共识与剩余分歧。八字分别检查日主根气、四墓库、格局救应、调候流通、病药、纳音神煞及大运流年。三盘须单列各自独有证据，不重复计算共享出生信息。
 
 离线报告用 `uv run "<SKILL_DIR>/interfaces/cli.py" render-html <system> --session "<SESSION_DIR>"`。明确要求包含会诊时加 --include-consult。分享 report.html 前复核隐私。原 scripts/bazi_engine.py 和 scripts/codex_consult.py 入口继续可用。
+
+## 像素工作台与报告
+
+技能安装包同步 assets、interfaces/ui 和角色处理脚本。已有 FastAPI、Uvicorn 和项目依赖的宿主可从技能目录运行 `python3 -m uvicorn interfaces.web_api:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log`。浏览器打开 http://127.0.0.1:8000/ 。深度会诊沿用独立初诊门禁。下载报告会保留当次抽牌或摇卦及已完成的会诊。
+
+将同名透明 PNG 放入 assets/pixel/characters/ 后重新生成报告即可替换看板娘。也可以用 `uv run python scripts/process_pixel_assets.py portrait.png tarot` 处理白底图。可用角色键为六个系统名。缺少 PNG 时自动回退至同名 SVG。离线报告自带换肤与图标，保留自动查区的来源及许可说明。

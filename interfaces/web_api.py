@@ -10,7 +10,11 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+
+from core.html_report import render_html
+from core.pixel_assets import ROOT
+from interfaces.workshop import home
 import jsonschema
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -57,6 +61,7 @@ class Consult(BaseModel):
     mode: Literal["fast", "council"]
     primary: dict | None = None
     force_round2: bool = False
+    report: bool = False
 
 
 @app.exception_handler(RequestValidationError)
@@ -69,13 +74,27 @@ def _purge():
         _tickets.popitem(last=False)
 
 
+@app.get("/", response_class=HTMLResponse)
+def index():
+    policy = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+              "img-src 'self' data:; connect-src 'self'; frame-src 'self'; "
+              "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+    return HTMLResponse(home(), headers={**NO_STORE, "Content-Security-Policy": policy})
+
+
+@app.get("/sky.png")
+def sky():
+    return FileResponse(ROOT / "sky.png", media_type="image/png")
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
 @app.post("/chart/{system}")
-def chart(system: str, inputs: Inputs, response: Response, prepare: bool = False):
+def chart(system: str, inputs: Inputs, response: Response, prepare: bool = False,
+          report: bool = False):
     try:
         engine = registry.get(system)
     except KeyError:
@@ -95,8 +114,11 @@ def chart(system: str, inputs: Inputs, response: Response, prepare: bool = False
                 _tickets.popitem(last=False)
             _tickets[ticket] = (monotonic() + 600, packet)
     response.headers.update(NO_STORE)
-    return dict(system=system, chart_data=packet.chart_data, chart_md=packet.chart_md,
+    data = dict(system=system, chart_data=packet.chart_data, chart_md=packet.chart_md,
                 warnings=packet.warnings, ticket=ticket, notice=SAFETY)
+    if report:
+        data["report_html"] = render_html(system, packet.chart_data)
+    return data
 
 
 def _event(name, data):
@@ -118,6 +140,9 @@ def _stream(packet, request):
                 if result["comparison"]["needs_round2"]:
                     yield _event("round2", {})
                     result["round2"] = council.round2(request.force_round2)
+            if request.report:
+                result["report_html"] = render_html(packet.system, packet.chart_data,
+                                                    diagnoses=council.read_results())
             yield _event("done", result)
     except (OSError, ValueError, RuntimeError, jsonschema.ValidationError):
         yield _event("error", {"message": "会诊未完成，请检查模型可用性、网络与结构校验。"})

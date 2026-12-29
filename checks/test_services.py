@@ -108,3 +108,16 @@ def test_council_sse_protocol(monkeypatch):
         assert [s for s in r.text.splitlines() if s.startswith("event:")] == [
             "event: round1","event: compare","event: round2","event: done"]
         assert "总结" in r.text
+
+
+def test_pixel_home_and_download():
+    with TestClient(app) as client:
+        r=client.get("/")
+        assert r.status_code==200 and "星罗" in r.text
+        assert "default-src 'none'" in r.headers['content-security-policy']
+        for system,(inputs,_) in CASES.items():
+            res=client.post(f'/chart/{system}?report=true',json=inputs)
+            assert res.status_code==200
+            doc=res.json()['report_html']
+            assert 'data:image/png' in doc and 'data:image/svg' in doc
+            assert 'report_html' not in client.post(f'/chart/{system}',json=inputs).json()

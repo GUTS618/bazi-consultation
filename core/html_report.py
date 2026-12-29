@@ -5,6 +5,7 @@ from math import cos, radians, sin
 from pathlib import Path
 
 from engines.astrology import SIGNS
+from core.pixel_assets import ROLES, portrait, icon
 
 TITLES = {"bazi": "八字四柱", "ziwei": "紫微斗数", "liuyao": "六爻纳甲",
           "astrology": "西方占星", "tarot": "韦特塔罗", "cross": "三盘合参"}
@@ -26,8 +27,11 @@ def _bazi(data):
                      f'<b>{_e(p["stem_ten_god"])}</b><br>{_e(p["nayin"])}</div>')
     luck = data["dayun"]["current_dayun"] or {}
     year = data["focus_liunian"]
+    tombs = "、".join(_e(t["position_label"] + t["pillar"] + " · " + t["tomb_type"])
+                     for t in data["tombs"]["present_tombs"]) or "原局及当前岁运未见四墓库地支"
     return ('<div class="pillars">' + "".join(boxes) + '</div>'
-            f'<p>大运　{_e(luck.get("pillar", "未定"))}　／　{_e(year["year"])} 流年　{_e(year["pillar"])}</p>')
+            f'<p>{icon("sprout")}大运　{_e(luck.get("pillar", "未定"))}　／　{_e(year["year"])} 流年　{_e(year["pillar"])}</p>'
+            f'<p>{icon("chest")}四墓库　{tombs}</p>')
 
 
 def _ziwei(data):
@@ -70,7 +74,7 @@ def _liuyao(data):
                    f'<td>{_e(r["relative"])}</td><td>{_e(r["pillar"])}</td>'
                    f'<td>{_e(r["changed_pillar"])}</td></tr>' for r in reversed(data["lines"]))
     return (f'<div class="pair">{figure(False)}{figure(True)}</div>'
-            f'<p>朱色标动爻　·　互卦 {_e(data["mutual"]["name"])}　·　旬空 {_e(data["void"])}</p>'
+            f'<p>{icon("plum")}朱色标动爻　·　互卦 {_e(data["mutual"]["name"])}　·　旬空 {_e(data["void"])}</p>'
             '<table><thead><tr><th>爻</th><th>六神</th><th>六亲</th><th>本</th><th>变</th></tr></thead>'
             f'<tbody>{rows}</tbody></table>')
 
@@ -172,28 +176,33 @@ def _consult(diagnoses):
     if not anchors:
         anchors = ["已核对原始输入与时间口径", "已将可验证事实与个人解释分开记录"]
     checks = "".join(f'<label><input type="checkbox"> {_e(a)}</label>' for a in dict.fromkeys(anchors))
-    return ('<section><h2>会诊记录</h2>' + "".join(details) +
-            f'<h3>验盘核对</h3>{checks}<small>勾选仅在当前页面有效。</small></section>')
+    return (f'<section><h2>{icon("balance")}会诊记录</h2>' + "".join(details) +
+            f'<h3>{icon("seal")}验盘核对</h3>{checks}<small>勾选仅在当前页面有效。</small></section>')
 
 
 def render_html(system, data, *, diagnoses=None):
     renderers = {"bazi": _bazi, "ziwei": _ziwei, "liuyao": _liuyao, "astrology": _wheel, "tarot": _tarot}
     title = TITLES[system]
+    role = ROLES[system]
     charts = data["charts"] if system == "cross" else {system: data}
     sections = [_comparison(data["alignment"])] if system == "cross" else []
     for i, (key, chart) in enumerate(charts.items(), 1):
-        sections.append(f'<section class="panel"><h2><em>{i:02}</em>{TITLES[key]}</h2>'
+        sections.append(f'<section class="panel"><h2>{icon(ROLES[key].icon)}{TITLES[key]}</h2>'
                         f'{renderers[key](chart)}</section>')
     question = _e(data["input"].get("question") or "")
     warnings = "".join(f'<li>{_e(w)}</li>' for w in data.get("warnings", []))
-    extra = f'<section><h3>口径提示</h3><ul>{warnings}</ul></section>' if warnings else ""
+    extra = f'<section><h3>{icon("scroll")}口径提示</h3><ul>{warnings}</ul></section>' if warnings else ""
     return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>{title} · 排盘手记</title><style>{STYLE}</style></head><body><main>
-<header><small>排 盘 手 记　／　离线档案</small><h1>{title}</h1><p>{question}</p></header>
+<nav>{icon("scroll")}星罗手记　·　离线档案<button id="theme" aria-pressed="false">观星夜幕</button></nav>
+<header style="--tint:{role.color}"><div class="pixel hero" role="img" aria-label="{role.name}"
+ style="background-image:url({portrait(system)})"></div><div><small>✦　{role.intro}　·　{role.name}</small>
+<h1>{title}</h1><div class="quote">{icon(role.icon)}{role.greeting}</div></div></header>
+{f'<section class="question">{question}</section>' if question else ''}
 {''.join(sections)}{extra}{_consult(diagnoses or {})}
-<footer>仅供文化交流与自我反思，不能预测必然结果。医疗、投资请咨询相应专业人士；心理危机请及时联系当地急救或专业支持。分享前请核对敏感信息。</footer>
+<footer>{icon("shield")}仅供文化交流与自我反思，不能预测必然结果。医疗、投资请咨询相应专业人士；心理危机请及时联系当地急救或专业支持。分享前请核对敏感信息。</footer>
 </main><script>{SCRIPT}</script></body></html>'''
 
 
@@ -251,9 +260,51 @@ pre{white-space:pre-wrap;font:inherit}input{accent-color:#21473f}
 @media(max-width:600px){body{font-size:14px}main{margin:8px auto}.pillars{gap:4px}.pillar,.palace,.palace small{font-size:12px}
 .palace{padding:3px}.palace b{font-size:15px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.square{gap:2px}}
 @media print{body{background:white}main{width:100%;margin:0}.card,.pair,.square,.wheel,.pillars{break-inside:avoid}section{border:none}}
+.pixel{image-rendering:pixelated;background:50% 50%/contain no-repeat}
+.item{display:inline-block;width:28px;height:28px;vertical-align:middle;margin-right:10px;transition:transform .2s}
+.item:hover{transform:translateY(-4px)}
+nav{display:flex;align-items:center;letter-spacing:.08em;font-weight:bold;font-size:14px;margin-bottom:18px}
+#theme{margin-left:auto;background:#263055;color:#ffeab5;font:inherit;border:1px solid #bba370;box-shadow:0 3px #ac8555;padding:6px 12px}
+header,section{border-radius:6px;box-shadow:0 4px 0 #55473418}
+header{display:flex;align-items:center;gap:4%;position:relative;padding:16px 5% 0;border:2px solid #c0a678;
+ background:radial-gradient(ellipse at 15% 80%,color-mix(in srgb,var(--tint) 44%,transparent),transparent 60%),#fffcf3}
+header>div+div{flex:1;padding:12px 0 26px}
+.hero{width:clamp(140px,24vw,230px);aspect-ratio:1;align-self:flex-end;margin-bottom:-1%;animation:breathe 4s ease-in-out infinite;transform-origin:50% 93%}
+.quote{display:inline-block;padding:6px 12px;font-size:15px;background:#fff9;border:1px solid #cbad79;border-radius:6px}
+.quote .item{width:22px;height:22px}
+h1{line-height:1.35;margin:.12em 0 .28em}
+section.question{padding:15px 24px;border-left:4px solid #ad6444}
+.night{background:#111532;color:#fdf4de}
+.night nav,.night h2,.night h1,.night summary:before{color:#ffdf9b}
+.night :is(section,.quote,th,output){background:#1e2443;border-color:#57567a}
+.night header{background:radial-gradient(ellipse at 15% 70%,#634e73,transparent 55%),#22264d}
+.night :is(small,footer){color:#c2c8eb}
+.night :is(.palace,.pillar,.card){background:#313961;border-color:#69648c}
+.night .palace[aria-pressed=true]{background:#794568}
+.night :is(.pillar strong,.card b,.medallion){filter:brightness(2.6) saturate(.7)}
+.night :is(td,th,label,summary,h2){border-color:#52577c}
+.night .yao path{stroke:#b4eadb}.night .yao path[stroke="#b54834"]{stroke:#ff967b}
+.night .wheel text{fill:#f9e5b5}.night .planet rect{fill:#313961}
+.night .planet[aria-pressed=true] rect{fill:#854d58}.night .aspect{filter:brightness(1.9)}
+@keyframes breathe{50%{transform:translateY(-3px)}}
+@media(max-width:560px){
+ main{margin:16px auto;width:94%}header{padding:10px 8px 0;gap:5px}.hero{width:34%;align-self:center}
+ header small{font-size:12px}header>div+div{padding:6px 0 14px}.quote{font-size:13px;line-height:1.5;padding:5px}
+ .quote .item{margin-right:4px}.palace{font-size:12px;padding:4px 1px}.palace b{font-size:15px}
+ .square{gap:3px}.pillar{padding:10px 0;font-size:12px}.pillars{gap:4px}.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .center{font-size:13px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce),print{*{animation:none!important;transition:none!important}}
+@media print{#theme{display:none}body{print-color-adjust:exact}}
 """
 
 SCRIPT = """
+(()=>{
+const theme=document.getElementById('theme');
+theme.addEventListener('click',()=>{
+ const night=document.body.classList.toggle('night');
+ theme.textContent=night?'宣纸水墨':'观星夜幕';
+ theme.setAttribute('aria-pressed',String(night));
+});
 for(const panel of document.querySelectorAll('.panel')){
  const out=panel.querySelector('output');
  if(!out) continue;
@@ -276,4 +327,5 @@ for(const panel of document.querySelectorAll('.panel')){
   });
  }
 }
+})();
 """

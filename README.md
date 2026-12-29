@@ -219,3 +219,24 @@ Web 服务在另一终端使用相同环境运行 `python3 -m uvicorn interfaces
 curl -sS -H 'Content-Type: application/json' -d '{"spread":"triangle"}' 'http://127.0.0.1:8000/chart/tarot?prepare=true'
 curl -N -H 'Content-Type: application/json' -d '{"ticket":"替换为上一步的一次性凭证","mode":"fast"}' http://127.0.0.1:8000/consult
 ```
+
+## 星罗阁像素工作台
+
+沿用上方「MCP 与 Web 服务」的宿主环境。首次启动时在仓库根目录执行以下命令。
+
+```bash
+uv sync --locked
+export PYTHONPATH="$PWD:$(uv run python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+export PYTHONIOENCODING=utf-8
+python3 -m uvicorn interfaces.web_api:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+```
+
+浏览器打开 http://127.0.0.1:8000/ 。选角色后填写工作台，生成结果可预览、复制排盘原文或下载完整的单文件报告。六爻和塔罗每次提交重新起卦或抽牌，下载直接保存刚才的盘。排盘和下载均不需要模型。会诊需本机已登录的 Codex，深度模式还须独立主模型的首轮 JSON。会诊成功后下载的报告会包含会诊内容，分享前注意隐私。排盘接口可加 `?report=true`，会诊请求可传 `"report": true`，分别在 HTTP 响应及 SSE 的 done 事件中返回 report_html。默认接口保持精简。
+
+### 替换角色
+
+将授权使用的正方形透明 PNG 放在 `assets/pixel/characters/`，文件名选 bazi、ziwei、liuyao、astrology、tarot 或 cross，加 .png 即可。刷新网页或重新生成报告即可生效。删除 PNG 则回退到同名 64×64 SVG。已下载的离线文件不会被修改。
+
+白底、浅米白底或透明的 8 位 RGB/RGBA 非隔行 PNG 可以使用 `uv run python scripts/process_pixel_assets.py portrait.png bazi` 处理。工具从边界去底，保留封闭高光，居中后最近邻缩放至 192×192。先用 `--output` 指定预览目录可避免覆盖现有文件。角色参数改为 sheet 可切分按上述顺序排列的三列两行原图。加 `--fallback` 同时更新 SVG。角色文案、主题色见 `core/pixel_assets.py`，物品位于 `assets/pixel/items/`。
+
+在上述宿主环境中另有 Playwright 和 Chromium 时，可执行 `python3 checks/pixel_e2e.py`。可选 `--captures` 指定仓库外截屏目录。该检查实际启动临时本地服务，覆盖六类排盘、下载、离线交互与两个宽度。会诊部分只验证真实 HTTP 流和缺少模型命令时的失败提示，避免自动消耗模型额度。
