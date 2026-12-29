@@ -1,0 +1,79 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "model_role",
+    "focus_relative",
+    "key_line",
+    "main_relation",
+    "selection_evidence",
+    "calendar_evidence",
+    "change_evidence",
+    "verification_anchors",
+    "overall_summary"
+  ],
+  "properties": {
+    "model_role": {
+      "type": "string",
+      "description": "独立初诊模型标识"
+    },
+    "focus_relative": {
+      "type": "string",
+      "enum": [
+        "父母",
+        "兄弟",
+        "妻财",
+        "子孙",
+        "官鬼",
+        "世爻",
+        "应爻"
+      ]
+    },
+    "key_line": {
+      "type": "string",
+      "enum": [
+        "一",
+        "二",
+        "三",
+        "四",
+        "五",
+        "六"
+      ]
+    },
+    "main_relation": {
+      "type": "string",
+      "enum": [
+        "生克",
+        "冲合",
+        "动变",
+        "伏神",
+        "旬空",
+        "进退",
+        "比和"
+      ]
+    },
+    "selection_evidence": {
+      "type": "string",
+      "description": "世应与用神选择依据"
+    },
+    "calendar_evidence": {
+      "type": "string",
+      "description": "月建日辰及旬空"
+    },
+    "change_evidence": {
+      "type": "string",
+      "description": "本变互与动爻依据，静卦说明无动爻"
+    },
+    "verification_anchors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "待核实的现实条件"
+    },
+    "overall_summary": {
+      "type": "string",
+      "description": "非宿命式结论与风险边界"
+    }
+  }
+}

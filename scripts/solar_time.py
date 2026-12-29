@@ -175,6 +175,8 @@ def compute_true_solar_time(
     raw_dt: datetime,
     city: str | None = None,
     longitude: float | None = None,
+    *,
+    utc: datetime | None = None,
 ) -> SolarTimeResult:
     lon, matched_city = resolve_longitude(city, longitude)
     warnings: list[str] = []
@@ -188,8 +190,12 @@ def compute_true_solar_time(
             "未提供出生地城市或经度，当前按标准北京时间（120.0°E）排盘；若生于中西部或时辰交界，建议补充出生地校正真太阳时。"
         )
     else:
-        mean_offset = (lon - 120.0) * 4.0
-        eot = equation_of_time_minutes(raw_dt)
+        if utc is None:
+            mean_offset = (lon - 120.0) * 4.0
+            eot = equation_of_time_minutes(raw_dt)
+        else:
+            mean_offset = lon * 4 + (utc.replace(tzinfo=None) - raw_dt).total_seconds() / 60
+            eot = equation_of_time_minutes(utc)
         total_offset = mean_offset + eot
         true_dt = raw_dt + timedelta(minutes=total_offset)
         if raw_dt.date() != true_dt.date():

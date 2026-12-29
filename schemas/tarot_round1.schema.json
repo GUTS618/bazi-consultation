@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "model_role",
+    "focus_position",
+    "focus_element",
+    "focus_arcana",
+    "position_evidence",
+    "resonance",
+    "alternative",
+    "verification_anchors",
+    "overall_summary"
+  ],
+  "properties": {
+    "model_role": {
+      "type": "string",
+      "description": "独立初诊身份"
+    },
+    "focus_position": {
+      "type": "string",
+      "description": "核心牌位名称，须与牌阵完全一致"
+    },
+    "focus_element": {
+      "type": "string",
+      "enum": [
+        "火",
+        "水",
+        "风",
+        "土",
+        "并列"
+      ]
+    },
+    "focus_arcana": {
+      "type": "string",
+      "enum": [
+        "大阿卡纳",
+        "小阿卡纳"
+      ]
+    },
+    "position_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "牌位、牌名、方向和证据"
+    },
+    "resonance": {
+      "type": "string",
+      "description": "元素、序号与大牌共现"
+    },
+    "alternative": {
+      "type": "string",
+      "description": "反例或替代解释"
+    },
+    "verification_anchors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "现实核对问题"
+    },
+    "overall_summary": {
+      "type": "string",
+      "description": "行动选项与边界"
+    }
+  }
+}

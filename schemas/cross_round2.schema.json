@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "critique_of_peer",
+    "self_reflection_and_corrections",
+    "revised_evidence",
+    "final_position_summary"
+  ],
+  "properties": {
+    "critique_of_peer": {
+      "type": "string",
+      "description": "核查共享输入重复计数及时间偏移"
+    },
+    "self_reflection_and_corrections": {
+      "type": "string",
+      "description": "复核各自事实及反例"
+    },
+    "revised_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "跨盘与独有证据"
+    },
+    "final_position_summary": {
+      "type": "string",
+      "description": "仍有分歧的原因及建议"
+    }
+  }
+}

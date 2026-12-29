@@ -1,0 +1,78 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "model_role",
+    "focus_palace",
+    "key_change",
+    "period_focus",
+    "trine_evidence",
+    "flying_evidence",
+    "period_evidence",
+    "verification_anchors",
+    "overall_summary"
+  ],
+  "properties": {
+    "model_role": {
+      "type": "string",
+      "description": "独立初诊模型标识"
+    },
+    "focus_palace": {
+      "type": "string",
+      "enum": [
+        "命宫",
+        "兄弟",
+        "夫妻",
+        "子女",
+        "财帛",
+        "疾厄",
+        "迁移",
+        "仆役",
+        "官禄",
+        "田宅",
+        "福德",
+        "父母"
+      ]
+    },
+    "key_change": {
+      "type": "string",
+      "enum": [
+        "禄",
+        "权",
+        "科",
+        "忌"
+      ]
+    },
+    "period_focus": {
+      "type": "string",
+      "enum": [
+        "本命",
+        "大限",
+        "流年"
+      ]
+    },
+    "trine_evidence": {
+      "type": "string",
+      "description": "三方四正与夹宫的具体星曜证据"
+    },
+    "flying_evidence": {
+      "type": "string",
+      "description": "说明宫干、化星与落宫"
+    },
+    "period_evidence": {
+      "type": "string",
+      "description": "分别对照本命、大限与流年"
+    },
+    "verification_anchors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "可核实问题"
+    },
+    "overall_summary": {
+      "type": "string",
+      "description": "温和结论及不确定性"
+    }
+  }
+}

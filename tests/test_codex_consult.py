@@ -1,3 +1,4 @@
+import os
 import json
 from pathlib import Path
 import pytest
@@ -32,7 +33,7 @@ def test_codex_command_uses_cmd_wrapper_and_ephemeral_readonly(tmp_path: Path):
     cmd = build_codex_exec_command(
         tmp_path / "s.json", tmp_path / "out.json", workdir=tmp_path
     )
-    assert cmd[0].endswith("codex.cmd")
+    assert Path(cmd[0]).name == ("codex.cmd" if os.name == "nt" else "codex")
     assert "--skip-git-repo-check" in cmd
     assert "read-only" in cmd
     assert "--ephemeral" in cmd
@@ -46,11 +47,16 @@ def test_timeout_kills_process_tree_without_hanging(tmp_path: Path):
     from scripts.codex_consult import run_codex_with_schema
 
     # 模拟一个派生子进程并长期占用管道的包装脚本，验证 timeout 能在数秒内干净终止整棵进程树
-    sleeper = tmp_path / "fake_codex.cmd"
-    sleeper.write_text(
-        f'@echo off\r\n"{sys.executable}" -c "import time; time.sleep(60)"\r\n',
-        encoding="utf-8",
-    )
+    if os.name == "nt":
+        sleeper = tmp_path / "fake_codex.cmd"
+        sleeper.write_text(
+            f'@echo off\r\n"{sys.executable}" -c "import time; time.sleep(60)"\r\n',
+            encoding="utf-8",
+        )
+    else:
+        sleeper = tmp_path / "fake_codex"
+        sleeper.write_text("#!/bin/sh\nsleep 60 &\nwait\n", encoding="utf-8")
+        sleeper.chmod(0o700)
     t0 = time.monotonic()
     with pytest.raises(RuntimeError, match="超时"):
         run_codex_with_schema(
