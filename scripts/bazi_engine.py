@@ -3,6 +3,7 @@
 # dependencies = [
 #     "lunar-python>=1.4.0",
 #     "tzdata>=2025.2",
+#     "timezonefinder-data==4.2026.6",
 # ]
 # ///
 from __future__ import annotations
@@ -37,7 +38,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gender", choices=["male", "female"], help="性别：male(乾造) / female(坤造)")
     parser.add_argument("--city", help="出生地城市名称（用于真太阳时校正）")
     parser.add_argument("--latitude", type=float, help="纬度，北正南负")
-    parser.add_argument("--zone", help="当地 IANA 时区，与经纬度一起传入")
+    parser.add_argument("--zone", help="当地 IANA 时区，省略时按经纬度自动匹配")
     parser.add_argument("--fold", type=int, choices=(0, 1), help="重复时间第一次或第二次")
     parser.add_argument("--longitude", type=float, help="出生地东经度数（优先于 --city）")
     parser.add_argument("--sect", type=int, choices=[1, 2], default=2, help="子时口径：2=晚子时不换日柱(默认)，1=23:00换次日日柱")

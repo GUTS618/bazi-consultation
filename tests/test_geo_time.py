@@ -27,17 +27,26 @@ def test_invalid_coordinates(lat, lon):
         resolve_time(datetime(2000, 1, 1), lat, lon, zone="UTC")
 
 
-def test_coordinate_lookup():
-    # Boundary data is an external deployment option (ODbL).
-    from importlib.util import find_spec
-    if find_spec("timezonefinder") is None:
-        with pytest.raises(RuntimeError, match="timezonefinder"):
-            resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69)
-        t = resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69, zone="Asia/Tokyo")
-    else:
-        t = resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69)
-    assert t.local.tzinfo.key == "Asia/Tokyo"
-    assert t.utc == datetime(2000, 1, 1, 3, tzinfo=UTC)
+@pytest.mark.parametrize("lat,lon,key,offset", [
+    (35.68,139.69,"Asia/Tokyo",9), (40.71,-74,"America/New_York",-5),
+    (27.71,85.32,"Asia/Kathmandu",5.75), (-33.87,151.21,"Australia/Sydney",11),
+    (48.86,2.35,"Europe/Paris",1), (51.51,-0.12,"Europe/London",0),
+    (39.9,116.4,"Asia/Shanghai",8), (41.9029,12.4534,"Europe/Vatican",1),
+    (-29.31,27.48,"Africa/Maseru",2), (0,-150,"Etc/GMT+10",-10),
+])
+def test_coordinate_lookup(lat, lon, key, offset):
+    t = resolve_time(datetime(2000, 1, 1, 12), lat, lon)
+    assert t.local.tzinfo.key == key
+    assert t.utc == datetime(2000, 1, 1, 12, tzinfo=UTC) - timedelta(hours=offset)
+
+
+def test_explicit_override_and_auto_history():
+    wall = datetime(1990, 7, 1, 12)
+    automatic = resolve_time(wall, 39.9, 116.4)
+    assert automatic.local.utcoffset() == timedelta(hours=9)
+    assert resolve_time(wall, 39.9, 116.4, zone="UTC").utc.hour == 12
+    with pytest.raises(ValueError, match="fold"):
+        resolve_time(datetime(2024, 11, 3, 1, 30), 40.71, -74)
 
 
 def test_global_chart_uses_absolute_solar_term_and_local_hour():
@@ -64,3 +73,27 @@ def test_shared_birth_parser():
     assert parse_birth(lunar="2023-02-20", leap=True) == (datetime(2023, 4, 10, 12), True)
     with pytest.raises(ValueError):
         parse_birth(solar="2000-01-01", lunar="2000-01-01")
+
+
+@pytest.mark.parametrize("system", ["bazi", "ziwei", "astrology", "cross"])
+def test_auto_zone_attribution(system):
+    from core.protocol import EngineRegistry
+    from core.html_report import render_html
+    engine = EngineRegistry().get(system)
+    args = dict(solar="2000-01-01 12:00", latitude=35.68, longitude=139.69, target_year=2026)
+    if system != "astrology":
+        args["gender"] = "male"
+    auto = engine.compute(**args)
+    assert auto.input_meta["zone"] == "Asia/Tokyo"
+    assert "ODbL" in auto.chart_md and "OpenStreetMap" in render_html(system, auto.chart_data)
+    explicit = engine.compute(**args, zone="Asia/Tokyo")
+    assert "ODbL" not in explicit.chart_md
+
+
+def test_ambiguous_location_needs_civil_clock_choice():
+    dt = datetime(2000, 1, 1, 12)
+    with pytest.raises(ValueError, match="Asia/Shanghai"):
+        resolve_time(dt, 43.8, 87.6)
+    a = resolve_time(dt, 43.8, 87.6, zone="Asia/Shanghai")
+    b = resolve_time(dt, 43.8, 87.6, zone="Asia/Urumqi")
+    assert b.utc - a.utc == timedelta(hours=2)

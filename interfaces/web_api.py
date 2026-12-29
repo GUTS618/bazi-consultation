@@ -15,6 +15,7 @@ import jsonschema
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.council import Council, SAFETY
+from core.geo_time import ZoneChoiceRequired
 from core.protocol import ChartPacket, EngineRegistry
 
 app = FastAPI(title="多术数排盘", docs_url=None, redoc_url=None)
@@ -81,6 +82,8 @@ def chart(system: str, inputs: Inputs, response: Response, prepare: bool = False
         raise HTTPException(404, "未知系统") from None
     try:
         packet = engine.compute(**inputs.model_dump(exclude_unset=True, exclude_none=True))
+    except ZoneChoiceRequired as exc:
+        raise HTTPException(422, str(exc), headers=NO_STORE) from None
     except (ValueError, KeyError, TypeError, OverflowError, RuntimeError):
         raise HTTPException(422, "请核对该系统的时间、地点与排盘参数") from None
     ticket = None

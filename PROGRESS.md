@@ -4,11 +4,11 @@ STATUS: IN PROGRESS
 ## 每轮执行规程
 先查本文件、git status、git log -n 5 --oneline。若下列 25 项全勾选，且顶部状态为 ALL PHASES COMPLETED & VERIFIED 并有最终全量实测通过记录，只报告“所有阶段已完成并验证通过，本次定时巡检无需改动”。在 feat/multi-divination 分支续接，遇未完成改动先跑测试诊断，保留有效工作。每轮优先完成首个未完成阶段，过长时仅提交已验证子项。
 逐模块先写失败测试，确认 RED 后实现 GREEN。先 uv run pytest -v 全绿，再真实 CLI、服务或文件实测，检查退出码、UTF-8 内容与准确性，审计隐私与协议后记录命令、结果并勾选、提交。禁止只跑 mock、跳过失败、无意义提交或发布未验证的完成声明。
-保留原 27 项测试和旧 CLI、导入接口。仅新增 MIT/BSD/Apache-2.0 依赖，审查传递依赖，禁 GPL/AGPL、kerykeion、pyswisseph、swisseph。排盘用确定性 Python，随机用 secrets，禁止心算或机械打分判强弱吉凶。新增两轮 Schema 全部接入 tests/test_schemas.py 递归检查，object 禁止额外属性且 required 覆盖全部属性，禁止 minItems/maxItems/minLength 等。文件及子进程 UTF-8，虚拟样例，不存个人信息、本机绝对路径、凭证或会话。温和非宿命表达，医疗、投资、心理危机引导专业支持。
+保留原 27 项测试和旧 CLI、导入接口。新增代码依赖仅限 MIT/BSD/Apache-2.0，仅 timezonefinder-data 官方时区边界数据获准使用 ODbL 1.0 并须保留来源与署名，审查传递依赖，禁 GPL/AGPL、kerykeion、pyswisseph、swisseph。排盘用确定性 Python，随机用 secrets，禁止心算或机械打分判强弱吉凶。新增两轮 Schema 全部接入 tests/test_schemas.py 递归检查，object 禁止额外属性且 required 覆盖全部属性，禁止 minItems/maxItems/minLength 等。文件及子进程 UTF-8，虚拟样例，不存个人信息、本机绝对路径、凭证或会话。温和非宿命表达，医疗、投资、心理危机引导专业支持。
 
 ## Phase 1 通用内核与全球时空
 - [x] 1.1 core/protocol.py 定义 ChartPacket、DivinationEngine 与 EngineRegistry。
-- [ ] 1.2 core/geo_time.py 全球坐标、timezonefinder、zoneinfo 历史 IANA 时区、UTC、真太阳时，保留中国城市及旧接口。
+- [x] 1.2 core/geo_time.py 全球坐标、timezonefinder、zoneinfo 历史 IANA 时区、UTC、真太阳时，保留中国城市及旧接口。
 - [ ] 1.3 core/council.py 快速单模型与双盲深度会诊，主模型落盘、角色非空门禁、分歧比较、二轮质询、跨平台 Codex 及超时进程树清理。
 - [x] 1.4 engines/bazi 首个插件，保留 scripts/bazi_engine.py、scripts/codex_consult.py。
 - [x] 1.5 全量测试、旧 CLI 和注册表 bazi 实排验证。
@@ -93,5 +93,14 @@ STATUS: IN PROGRESS
 - 6.3 未通过。虚拟 bazi 与 cross 排盘成功，但 `uv run python -m interfaces.cli consult "$k" --stage round1 --session "$d/$k"` 均被缺少独立 gemini_round1.json 的门禁拦截，未生成 Codex 结果。本机无独立主模型接入，Codex 所需 chatgpt.com 仍返回代理 403。禁止代写或伪造主模型响应；需独立主模型与可用网络再执行两组真实命令并复核中文、结构及二轮条件。
 - 6.4 在宿主运行 `python3 -m pytest checks/test_services.py -q` 已覆盖 MCP 真实 stdio 进程和工具调用。另以 `python3 -m uvicorn interfaces.web_api:app --host 127.0.0.1 --port "$port" --no-access-log` 动态空闲端口启动，真实 TCP GET /health 和 POST /chart/cross（同 6.2 出生数据）均 200，丙午对齐并干净停止。
 - 6.5 全仓 git ls-files 枚举 71 个文件检查 UTF-8、用户目录绝对路径、私钥头与常见令牌格式，未发现命中或已提交会话。核查 pyproject.toml 与 uv.lock 及锁定版本许可证，无 GPL/AGPL。服务宿主的可选依赖边界见 Phase 5，扫描不能证明任意文本无隐私。
-- 剩余 1.2、1.3、6.3、6.6。待完成时重跑所有验收。当前状态保持 IN PROGRESS。
+
+### Phase 1.2 全球离线自动查区验收
+- 本次获得用户对 ODbL 时区边界数据的单项授权，取代早期的许可待确认记录。仅新增 timezonefinder-data 4.2026.6，无传递依赖。默认按上游格式用标准库读取，宿主有支持多区查询的 timezonefinder 时调用官方引擎。来源、许可、复核代码见 references/timezone_data.md。历史边界由用户指定 IANA 覆盖。
+- RED 阶段确认原实现无法在默认安装查区、无法报告重叠区域及输出署名，MCP、Web 原来吞掉了歧义提示。修复后 `uv sync --locked` 和 `uv run pytest -v` 通过，130 passed。单独在 timezonefinder 9.2.0 参考环境跑 `python3 -m pytest tests/test_geo_time.py -q`，23 passed。按参考代码以种子 42 逐点比对 10,000 组全球坐标，含 23 组多时区，候选集合差异为 0。
+- 临时目录 d，`args=(--solar "2000-01-01 12:00" --latitude 35.68 --longitude 139.69 --gender male --target-year 2026)`。运行 `uv run scripts/bazi_engine.py "${args[@]}" --out "$d/a.json" --md "$d/a.md"` 与 `uv run scripts/codex_consult.py init "${args[@]}" --session "$d/old"`。cmp 对比两份 JSON 与 Markdown 均一致，注册表 bazi 同输入的数据相同。
+- 运行 `uv run scripts/install_skill.py --target "$d/skill"`，进入 d 后执行 `uv run skill/interfaces/cli.py cross "${args[@]}" --out cross` 与 `uv run skill/interfaces/cli.py render-html cross --session cross`。以上命令均退出 0。东京自动识别为 Asia/Tokyo，三盘和旧入口 UTC 均为 03:00。JSON、Markdown、HTML 和安装后的许可文件含正确署名且无乱码。
+- `uv run interfaces/cli.py chart bazi --solar '1990-07-01 12:00' --latitude 39.9 --longitude 116.4 --out "$d/dst"` 退出 0，历史夏令时 UTC+9。另以占星输入 43.8、87.6 验证重叠情形，按预期拒绝猜测并列出 Asia/Shanghai 和 Asia/Urumqi，未生成错误盘。
+- 复跑 Phase 4 六场景命令，省略 --zone，真实文件及断网 Chromium 两种宽度 12 组检查通过。复跑 Phase 5 宿主 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest checks -q`，4 passed，1 条客户端弃用提示。MCP 和 Web 均能返回时区候选，无问题文本回显。另复跑 6.4 的 TCP 请求，均 200。
+- `uv lock --check` 与 `git diff --cached --check` 通过。74 个跟踪文件按 UTF-8 检查，未检出本机用户路径、会话、常见令牌或私钥头。锁文件仅新增获准的边界数据，无新增 GPL/AGPL。
+- 剩余 1.3、6.3、6.6。独立主模型与 Codex 实测仍待完成，最终发布前须重跑全部验收。
 FINAL E2E: FAIL

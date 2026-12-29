@@ -3,6 +3,7 @@
 # dependencies = [
 #     "lunar-python>=1.4.0",
 #     "tzdata>=2025.2",
+#     "timezonefinder-data==4.2026.6",
 #     "jsonschema>=4.22.0",
 # ]
 # ///
@@ -51,7 +52,7 @@ def build_cli() -> argparse.ArgumentParser:
     p_init.add_argument("--gender", choices=["male", "female"], help="性别")
     p_init.add_argument("--city", help="出生地城市")
     p_init.add_argument("--latitude", type=float, help="纬度，北正南负")
-    p_init.add_argument("--zone", help="当地 IANA 时区，与经纬度一起传入")
+    p_init.add_argument("--zone", help="当地 IANA 时区，省略时按经纬度自动匹配")
     p_init.add_argument("--fold", type=int, choices=(0, 1), help="重复时间第一次或第二次")
     p_init.add_argument("--longitude", type=float, help="出生地东经")
     p_init.add_argument("--sect", type=int, choices=[1, 2], default=2, help="早晚子时口径")

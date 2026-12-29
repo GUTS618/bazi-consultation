@@ -5,7 +5,7 @@ from math import acos, asin, atan2, cos, degrees, radians, sin, tan
 
 import astronomy as astro
 
-from core.geo_time import resolve_time
+from core.geo_time import BOUNDARY_NOTICE, resolve_time
 from core.protocol import ChartPacket, ReferenceEngine
 
 SIGNS = "白羊 金牛 双子 巨蟹 狮子 处女 天秤 天蝎 射手 摩羯 水瓶 双鱼".split()
@@ -186,6 +186,8 @@ class AstrologyEngine(ReferenceEngine):
         if not 2 <= year <= 9998:
             raise ValueError("返照目标年份超出范围")
         data = _chart(_time(birth.utc), latitude, longitude, house_system)
+        if zone is None:
+            data["warnings"].append(BOUNDARY_NOTICE)
         meta = dict(local=birth.local.isoformat(), zone=birth.local.tzinfo.key, latitude=latitude,
                     longitude=longitude, house_system=house_system, question=question, target_year=year)
         transiting = {k: _point(k, v, data["cusps"]) for k, v in _positions(_time(now)).items()}

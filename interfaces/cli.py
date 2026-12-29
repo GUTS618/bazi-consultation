@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2", "astronomy-engine==2.1.19", "jsonschema>=4.22.0"]
+# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2", "timezonefinder-data==4.2026.6", "astronomy-engine==2.1.19", "jsonschema>=4.22.0"]
 # ///
 """Unified deterministic chart entry point."""
 import argparse
@@ -28,7 +28,7 @@ def _birth(parser, system):
     parser.add_argument("--city")
     parser.add_argument("--latitude", type=float)
     parser.add_argument("--longitude", type=float)
-    parser.add_argument("--zone")
+    parser.add_argument("--zone", help="IANA 时区，默认按经纬度自动匹配")
     parser.add_argument("--fold", type=int, choices=(0, 1))
     parser.add_argument("--target-year", type=int)
 
@@ -37,7 +37,7 @@ def _sky(chart):
     chart.add_argument("--solar", required=True, help="出生地钟表时间，必须包含时分")
     chart.add_argument("--latitude", type=float, required=True)
     chart.add_argument("--longitude", type=float, required=True)
-    chart.add_argument("--zone", help="IANA 时区")
+    chart.add_argument("--zone", help="IANA 时区，默认按经纬度自动匹配")
     chart.add_argument("--fold", type=int, choices=(0, 1))
     chart.add_argument("--target-year", type=int)
     chart.add_argument("--house-system", choices=("whole", "placidus"), default="whole")

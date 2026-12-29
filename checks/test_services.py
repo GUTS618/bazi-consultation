@@ -11,7 +11,7 @@ from mcp.client.stdio import stdio_client
 from interfaces.web_api import app
 
 BASE = dict(solar="2000-01-01 12:00", latitude=39.9, longitude=116.4,
-            zone="Asia/Shanghai", target_year=2026)
+            target_year=2026)
 CASES = {
     "bazi": (dict(**BASE, gender="male"), "pillars"),
     "ziwei": (dict(**BASE, gender="female"), "palaces"),
@@ -38,8 +38,13 @@ def test_mcp_stdio():
                     assert not response.isError, response.content[0].text
                     data = response.structuredContent
                     assert key in data
+                    if "latitude" in inputs:
+                        assert data["input"]["zone"] == "Asia/Shanghai"
                     html = await client.call_tool("render_html", {"system":name, "chart":data})
                     assert not html.isError and "<!doctype html>" in html.content[0].text
+                ambiguous = dict(BASE, latitude=43.8, longitude=87.6)
+                error = await client.call_tool("astrology", ambiguous)
+                assert error.isError and "Asia/Urumqi" in error.content[0].text
     asyncio.run(run())
 
 
@@ -50,8 +55,14 @@ def test_web_all_charts():
             r = client.post(f"/chart/{system}", json=inputs)
             assert r.status_code == 200, r.text[:150]
             assert key in r.json()["chart_data"]
+            if "latitude" in inputs:
+                assert r.json()["chart_data"]["input"]["zone"] == "Asia/Shanghai"
             assert r.json()["ticket"] is None
             assert "no-store" in r.headers["cache-control"]
+        ambiguous = dict(BASE, latitude=43.8, longitude=87.6, question="private data")
+        error = client.post("/chart/astrology", json=ambiguous)
+        assert error.status_code == 422 and "Asia/Shanghai" in error.text
+        assert "private data" not in error.text
         for system, inputs in [("unknown", {}), ("tarot", {"spread":"x"}),
                                ("bazi", {"solar":"bad"}), ("liuyao", {"lines":"bad"}),
                                ("astrology", {"zone":"UTC"}), ("cross", BASE),

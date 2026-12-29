@@ -139,13 +139,13 @@ from core.protocol import EngineRegistry
 from core.geo_time import resolve_time
 
 chart = EngineRegistry().get("bazi").compute(solar="2000-01-01 12:00", city="北京")
-time = resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69, zone="Asia/Tokyo")
+time = resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69)  # 离线匹配 Asia/Tokyo
 print(chart.chart_data["pillars"], time.utc, time.true_solar)
 ```
 
-传入当地钟表时间、纬度、东正西负经度和 IANA 时区。重复时刻用 fold=0/1 选第一次或第二次，跳时形成的空档会报错。UTC 为带时区的时刻，真太阳时为无时区钟表读数，均时差沿用原近似公式。原八字 CLI 的经度参数仍按东八区处理。
+传入当地钟表时间、纬度、东正西负经度，可显式指定 IANA 时区。重复时刻用 fold=0/1 选第一次或第二次，跳时形成的空档会报错。UTC 为带时区的时刻，真太阳时为无时区钟表读数，均时差沿用原近似公式。原八字 CLI 的经度参数仍按东八区处理。
 
-若运行环境已另行配置 timezonefinder，可省略 zone 使用坐标查区。该项目的[边界数据](https://github.com/jannikmi/timezonefinder)受 ODbL 约束，默认安装不包含它。现代边界可能不适用于历史出生地，遇到变更请显式指定当时的时区。
+八字、紫微、占星和三盘合参提供完整经纬度后可省略 `--zone`。默认离线读取 timezonefinder-data 4.2026.6，现代边界有重叠或未匹配时须指定时区。遇历史边界变更也请显式指定。时区数据 © OpenStreetMap contributors，由 Timezone Boundary Builder 整理，使用 ODbL 1.0。详见[来源、许可与复核方法](references/timezone_data.md)。
 
 全球模式在原八字命令或会诊 init 上增加 `--latitude 40.71 --longitude -74 --zone America/New_York`。此时按真实 UTC 对照东八区交节表确定年月柱及起运，按出生地真太阳时确定日时柱，重复钟表时间必须显式指定 `--fold 0` 或 `--fold 1`。单独指定经度仍走原有东八区模式。
 

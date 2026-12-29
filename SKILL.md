@@ -16,11 +16,11 @@ description: 按需执行八字四柱、紫微斗数、六爻纳甲与梅花易�
 | 四柱、真太阳时、大运流年 | bazi。公历 --solar、农历 --lunar 或四柱 --pillars 三选一。性别与地点按需补充 | references/classical_framework.md、references/tomb_longevity_shensha.md |
 | 紫微、十二宫、四化 | ziwei。公历或农历，--gender male 或 female，闰月加 --leap | references/ziwei_framework.md |
 | 六爻、梅花、摇卦 | liuyao。--at 东八区时间；--method coins、--method time、--numbers 或 --lines 四选一 | references/liuyao_framework.md |
-| 星盘、宫位、行运 | astrology。--solar 当地时分、--latitude、--longitude、--zone IANA，可选 --house-system placidus | references/astrology_framework.md |
+| 星盘、宫位、行运 | astrology。--solar 当地时分、--latitude、--longitude，可指定 --zone IANA，可选 --house-system placidus | references/astrology_framework.md |
 | 韦特塔罗 | tarot。--spread triangle、choice、celtic 或 relationship，真实问题不指定 seed | references/tarot_framework.md |
 | 八字、紫微、占星合参 | 用 cross 代替 chart 和 system 两项。占星的时空参数加 --gender、--target-year | references/cross_framework.md 及三盘各自规范 |
 
-读取 chart.json、chart.md 及 warnings。海外出生给出经纬度和 IANA 时区，重复时刻先确认 fold。时间缺失或有临界警报时说明影响。随机排盘复核使用原文件，不重抽。用户仅请求排盘时到此结束。
+读取 chart.json、chart.md 及 warnings。海外出生给出经纬度。省略 --zone 时离线匹配现代时区，边界变迁、重叠或未匹配时先确认 IANA 时区，重复时刻先确认 fold。自动查区请保留 OpenStreetMap 署名和 ODbL 说明，见 references/timezone_data.md。时间缺失或有临界警报时说明影响。随机排盘复核使用原文件，不重抽。用户仅请求排盘时到此结束。
 
 ## 会诊
 

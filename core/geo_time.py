@@ -7,6 +7,16 @@ from zoneinfo import ZoneInfo
 from scripts.solar_time import SolarTimeResult, compute_true_solar_time
 
 
+BOUNDARY_NOTICE = (
+    "时区按现代边界自动匹配，历史或边界地区请核对。时区数据 © OpenStreetMap contributors，"
+    "Timezone Boundary Builder / timezonefinder-data，ODbL 1.0（opendatacommons.org/licenses/odbl/1-0/）。"
+)
+
+
+class ZoneChoiceRequired(ValueError):
+    """User-facing message limited to public zone names from the index."""
+
+
 @dataclass(frozen=True)
 class GeoTime:
     local: datetime
@@ -22,9 +32,13 @@ class GeoTime:
 def _finder():
     try:
         from timezonefinder import TimezoneFinder
-    except ImportError as exc:
-        raise RuntimeError("坐标查区需要 timezonefinder，或显式指定 IANA zone") from exc
-    return TimezoneFinder()
+    except ImportError:
+        pass
+    else:
+        if hasattr(TimezoneFinder, "timezones_at"):
+            return TimezoneFinder()
+    from core.boundary_data import BoundaryIndex
+    return BoundaryIndex()
 
 
 def resolve_time(wall: datetime, latitude: float, longitude: float, *,
@@ -34,8 +48,13 @@ def resolve_time(wall: datetime, latitude: float, longitude: float, *,
         raise ValueError("请输入无时区的钟表时间，fold 仅允许 0 或 1")
     if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
         raise ValueError("经纬度超出范围")
-    if zone is None:
-        zone = _finder().timezone_at(lat=latitude, lng=longitude)
+    automatic = zone is None
+    if automatic:
+        zones = sorted(set(_finder().timezones_at(lat=latitude, lng=longitude)))
+        if len(zones) != 1:
+            candidates = "、".join(zones) or "未匹配"
+            raise ZoneChoiceRequired(f"坐标无法唯一确定时区（{candidates}），请显式指定 IANA 时区")
+        zone = zones[0]
     if not zone:
         raise ValueError("未匹配到时区，请指定 IANA zone")
     tz = ZoneInfo(zone)
@@ -52,7 +71,10 @@ def resolve_time(wall: datetime, latitude: float, longitude: float, *,
     if fold is not None and fold not in candidates:
         raise ValueError("fold 与该时刻不符")
     local, utc = candidates[fold or 0]
-    return GeoTime(local, utc, compute_true_solar_time(wall, longitude=longitude, utc=utc))
+    solar = compute_true_solar_time(wall, longitude=longitude, utc=utc)
+    if automatic:
+        solar.warnings.append(BOUNDARY_NOTICE)
+    return GeoTime(local, utc, solar)
 
 
 def birth_clock(wall, *, city=None, longitude=None, latitude=None, zone=None, fold=None):

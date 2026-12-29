@@ -4,6 +4,7 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP
 
 from core.html_report import render_html as render_report
+from core.geo_time import ZoneChoiceRequired
 from core.protocol import EngineRegistry
 
 mcp = FastMCP("multi-divination")
@@ -13,6 +14,8 @@ registry = EngineRegistry()
 def _chart(system, args):
     try:
         return registry.get(system).compute(**args).chart_data
+    except ZoneChoiceRequired:
+        raise
     except (ValueError, TypeError, KeyError, OverflowError, RuntimeError):
         raise ValueError("请检查时间、地点和排盘参数") from None
 
@@ -23,7 +26,7 @@ def bazi(solar: str | None = None, lunar: str | None = None, pillars: str | None
          latitude: float | None = None, zone: str | None = None, fold: int | None = None,
          leap: bool = False, sect: int = 2, target_year: int | None = None,
          start_age: int | None = None) -> dict[str, Any]:
-    """八字排盘。solar、lunar、pillars 三选一，海外出生须提供经纬度和 IANA 时区。"""
+    """八字排盘。solar、lunar、pillars 三选一，海外出生提供经纬度，可指定 IANA 时区。"""
     return _chart("bazi", locals())
 
 
@@ -50,7 +53,7 @@ def tarot(spread: str = "triangle", seed: int | None = None) -> dict[str, Any]:
 
 
 @mcp.tool()
-def astrology(solar: str, latitude: float, longitude: float, zone: str, fold: int | None = None,
+def astrology(solar: str, latitude: float, longitude: float, zone: str | None = None, fold: int | None = None,
               house_system: str = "whole", target_year: int | None = None,
               transit_at: str | None = None) -> dict[str, Any]:
     """按当地出生时分与 IANA 时区计算本命、行运及太阳返照。"""
@@ -58,8 +61,8 @@ def astrology(solar: str, latitude: float, longitude: float, zone: str, fold: in
 
 
 @mcp.tool()
-def cross(solar: str, latitude: float, longitude: float, zone: str, gender: Literal["male", "female"],
-          fold: int | None = None, house_system: str = "whole", target_year: int | None = None,
+def cross(solar: str, latitude: float, longitude: float, gender: Literal["male", "female"],
+          zone: str | None = None, fold: int | None = None, house_system: str = "whole", target_year: int | None = None,
           transit_at: str | None = None, sect: int = 2) -> dict[str, Any]:
     """一次输入并行汇总八字、紫微和西方占星结构事实。"""
     return _chart("cross", locals())

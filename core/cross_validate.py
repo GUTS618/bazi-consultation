@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 
 from core.calendar_input import parse_birth
-from core.geo_time import resolve_time
+from core.geo_time import BOUNDARY_NOTICE, resolve_time
 from core.protocol import ChartPacket, EngineRegistry, ReferenceEngine
 
 
@@ -48,6 +48,8 @@ class CrossEngine(ReferenceEngine):
                          ziwei_decade=z["current_decade"], transit_utc=a["transit"]["utc"],
                          solar_return_utc=a["solar_return"]["utc"])
         warnings = list(dict.fromkeys(w for packet in packets.values() for w in packet.warnings))
+        if zone is None:
+            warnings.append(BOUNDARY_NOTICE)
         warnings.append("按公历年份索引；八字以立春、紫微以农历正月初一换年，行运仅为单个时刻的快照。")
         meta = dict(shared, gender=gender, sect=sect, house_system=house_system,
                     transit_at=at.astimezone(UTC).isoformat(), utc=location.utc.isoformat())
@@ -59,7 +61,7 @@ class CrossEngine(ReferenceEngine):
             f"## {year} 年对照", "", "|体系|年运或时点|大运、大限或返照|", "|---|---|---|",
             f"|八字|{alignment['bazi_year']}|{bd}|", f"|紫微|{alignment['ziwei_year']}|{zd}|",
             f"|占星|{alignment['transit_utc']}|太阳返照 {alignment['solar_return_utc']}|",
-            "", warnings[-1], "", "跨盘共振属于解释假设，需分别列证，不将相同输入重复计为独立证据。",
+            "", "\n\n".join(warnings), "", "跨盘共振属于解释假设，需分别列证，不将相同输入重复计为独立证据。",
         ]
         md = "\n".join(header) + "\n\n" + "\n\n---\n\n".join(p.chart_md for p in packets.values())
         return ChartPacket(self.system, meta, warnings, data, md)
