@@ -100,6 +100,12 @@ class BoundaryIndex:
         self.names = (DATA_DIR / "timezone_names.txt").read_text(encoding="utf-8").splitlines()
         self.zone_ids = _integers(DATA_DIR, "zone_ids")
         self.boundaries = _Rings(DATA_DIR / "boundaries")
+        # Integer-degree bands avoid scanning all exterior boxes for each birth.
+        # This index contains only public geometry, never user coordinates.
+        self.bands: dict[int, list[int]] = {}
+        for i, (_, _, south, north) in enumerate(self.boundaries.boxes):
+            for band in range(south // 10_000_000, north // 10_000_000 + 1):
+                self.bands.setdefault(band, []).append(i)
         self.holes = _Rings(DATA_DIR / "holes")
         self.refs = _integers(DATA_DIR / "holes", "poly_ref")
         self.registry = json.loads((DATA_DIR / "hole_registry.json").read_text(encoding="utf-8"))
@@ -119,8 +125,8 @@ class BoundaryIndex:
     def timezones_at(self, *, lat, lng):
         x, y = int(lng * 10_000_000), int(lat * 10_000_000)
         matches = set()
-        for i, zone in enumerate(self.zone_ids):
+        for i in self.bands.get(y // 10_000_000, ()):
             if (self.boundaries.in_box(i, x, y) and self.boundaries.contains(i, x, y)
                     and not self._in_hole(i, x, y)):
-                matches.add(self.names[zone])
+                matches.add(self.names[self.zone_ids[i]])
         return sorted(matches)

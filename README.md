@@ -240,3 +240,17 @@ python3 -m uvicorn interfaces.web_api:app --host 127.0.0.1 --port 8000 --workers
 白底、浅米白底或透明的 8 位 RGB/RGBA 非隔行 PNG 可以使用 `uv run python scripts/process_pixel_assets.py portrait.png bazi` 处理。工具从边界去底，保留封闭高光，居中后最近邻缩放至 192×192。先用 `--output` 指定预览目录可避免覆盖现有文件。角色参数改为 sheet 可切分按上述顺序排列的三列两行原图。加 `--fallback` 同时更新 SVG。角色文案、主题色见 `core/pixel_assets.py`，物品位于 `assets/pixel/items/`。
 
 在上述宿主环境中另有 Playwright 和 Chromium 时，可执行 `python3 checks/pixel_e2e.py`。可选 `--captures` 指定仓库外截屏目录。该检查实际启动临时本地服务，覆盖六类排盘、下载、离线交互与两个宽度。会诊部分只验证真实 HTTP 流和缺少模型命令时的失败提示，避免自动消耗模型额度。
+
+## 可选的三小时巡检
+
+当前只提供可安装脚本，未部署 GitHub 定时任务。需常驻的 Linux 主机，带用户 crontab、Git、uv、已登录的 Codex CLI，以及上面用于 Web、MCP 和浏览器验收的宿主 Python。仅在信任仓库写入者的专用环境运行。用专用账号预先配置 Git 身份验证并限制可推送分支。不要把令牌写在远端 URL 或 crontab。先在该主机独立检出 feat/pixel-ui-polish，保持目录可用。以下命令按需选择，安装不要求修改默认分支。
+
+```bash
+python3 scripts/pixel_iteration.py --verify
+python3 scripts/pixel_iteration.py --print-cron
+python3 scripts/pixel_iteration.py --install
+```
+
+`--install` 幂等更新单条 `0 */3 * * *` 任务，遵循主机时区。用 `crontab -l` 检查。每轮以非阻塞文件锁避免重叠，在临时单分支克隆读待办和 Git 状态。没有未勾选项时在调用模型前退出。有待办才会调用模型并可能消耗额度。只接受包含待办证据、实现和测试的改动，门禁通过后普通推送到 feat/pixel-ui-polish。保护原 25 项记录、锁文件、调度器和工作流。请在宿主定期检查 cron 日志。模式扫描无法识别所有个人信息，请只使用虚拟样例。
+
+手动单次运行用 `--run`。检测到模型额度用尽会在 Git 元数据目录记录暂停状态，补充额度后用 `--resume` 恢复。超时或验收失败时不提交，临时克隆随即清理。停止任务用 `--uninstall`。首次部署真实模型前请审核授权、依赖和宿主网络限制。运行 `uv run python -m checks.pixel_bench` 查看本机基准。
