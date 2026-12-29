@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2"]
+# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2", "astronomy-engine==2.1.19"]
 # ///
 """Unified deterministic chart entry point."""
 import argparse
@@ -40,11 +40,24 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="多术数确定性排盘")
     commands = parser.add_subparsers(required=True)
     charts = commands.add_parser("chart").add_subparsers(dest="system", required=True)
-    for system in ("bazi", "ziwei", "liuyao"):
+    for system in ("bazi", "ziwei", "liuyao", "astrology", "tarot"):
         chart = charts.add_parser(system)
         chart.add_argument("--out", type=Path, required=True)
         chart.add_argument("--question")
-        if system == "liuyao":
+        if system == "astrology":
+            chart.add_argument("--solar", required=True, help="出生地钟表时间，必须包含时分")
+            chart.add_argument("--latitude", type=float, required=True)
+            chart.add_argument("--longitude", type=float, required=True)
+            chart.add_argument("--zone", help="IANA 时区")
+            chart.add_argument("--fold", type=int, choices=(0, 1))
+            chart.add_argument("--target-year", type=int)
+            chart.add_argument("--house-system", choices=("whole", "placidus"), default="whole")
+            chart.add_argument("--transit-at", help="含 UTC 偏移的行运时刻，默认当前")
+        elif system == "tarot":
+            from engines.tarot import SPREADS
+            chart.add_argument("--spread", choices=tuple(SPREADS), default="triangle")
+            chart.add_argument("--seed", type=int, help="仅限测试复现")
+        elif system == "liuyao":
             chart.add_argument("--at", required=True, help="东八区起卦日期与时刻")
             cast = chart.add_mutually_exclusive_group(required=True)
             cast.add_argument("--lines", help="初至上六位 6/7/8/9")

@@ -50,10 +50,14 @@ class EngineRegistry:
         from engines.bazi import BaziEngine
         from engines.ziwei import ZiweiEngine
         from engines.liuyao import LiuyaoEngine
+        from engines.astrology import AstrologyEngine
+        from engines.tarot import TarotEngine
         self._engines: dict[str, DivinationEngine] = {}
         self.register(BaziEngine())
         self.register(ZiweiEngine())
         self.register(LiuyaoEngine())
+        self.register(AstrologyEngine())
+        self.register(TarotEngine())
 
     def register(self, engine: DivinationEngine) -> None:
         if not isinstance(engine, DivinationEngine):
@@ -64,3 +68,31 @@ class EngineRegistry:
 
     def get(self, system: str) -> DivinationEngine:
         return self._engines[system]
+
+
+class ReferenceEngine(DivinationEngine):
+    """Convention for plugins with named reference files and categorical comparison."""
+    comparison_fields: ClassVar[dict[str, str]]
+
+    def load_references(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        return (root / "references" / f"{self.system}_framework.md").read_text(encoding="utf-8")
+
+    def _schema(self, number):
+        import json
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[1] / "schemas" / f"{self.system}_round{number}.schema.json"
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def get_round1_schema(self):
+        return self._schema(1)
+
+    def get_round2_schema(self):
+        return self._schema(2)
+
+    def compare_round1(self, primary, peer, force_round2=False):
+        differences = [f"{label}：{primary[key]} / {peer[key]}"
+                       for key, label in self.comparison_fields.items() if primary[key] != peer[key]]
+        return {"needs_round2": bool(differences) or force_round2, "forced": force_round2,
+                "disagreement_count": len(differences), "disagreements": differences}

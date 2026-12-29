@@ -164,3 +164,14 @@ uv run python -m interfaces.cli chart liuyao --at '2000-01-01 12:00' --lines 977
 ```
 
 紫微支持 `--lunar`、`--leap` 和全球时区参数。详见[紫微合参](references/ziwei_framework.md)。六爻用东八区时刻，六位数字按初爻至上爻排列。可将 `--lines 977777` 换为 `--method coins`、`--method time` 或 `--numbers 1 1 1`，保留返回的 values 可重放随机卦。详见[六爻合参](references/liuyao_framework.md)。
+
+### 占星与塔罗
+
+```bash
+uv run python -m interfaces.cli chart astrology --solar "2000-01-01 12:00" --latitude 51.4779 --longitude 0 --zone UTC --house-system placidus --target-year 2026 --transit-at 2026-05-01T12:00:00Z --out sessions/astrology
+uv run python -m interfaces.cli chart tarot --spread celtic --out sessions/tarot
+```
+
+占星须提供当地出生时分与经纬度。默认整宫制 whole，极圈内不使用 Placidus。按月球平均交点排盘，不带偏移的行运时刻会被拒绝；不指定行运时刻时取当前 UTC。返照按目标生日附近的精确时刻与出生地计算，可能跨年。详见[星历与宫制说明](references/astrology_framework.md)。
+
+塔罗牌阵支持 triangle（圣三角）、choice（二选一）、celtic（凯尔特十字）、relationship（关系牌阵）。默认用系统安全随机源洗牌和抽取方向。仅在测试时加 `--seed 42` 复现。详见[牌位与统计口径](references/tarot_framework.md)。

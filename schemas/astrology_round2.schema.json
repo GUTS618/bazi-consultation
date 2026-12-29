@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "critique_of_peer",
+    "self_reflection_and_corrections",
+    "revised_evidence",
+    "final_position_summary"
+  ],
+  "properties": {
+    "critique_of_peer": {
+      "type": "string",
+      "description": "对照星历、尊贵度、相位及时间层次质询对方"
+    },
+    "self_reflection_and_corrections": {
+      "type": "string",
+      "description": "回查初诊中的遗漏与反证"
+    },
+    "revised_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "修订事实及原因"
+    },
+    "final_position_summary": {
+      "type": "string",
+      "description": "共识、分歧与可核实建议"
+    }
+  }
+}

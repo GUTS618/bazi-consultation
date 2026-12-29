@@ -30,3 +30,16 @@ def test_coin_cli_replay(tmp_path):
         else:
             assert original["lines"] == data["lines"]
             assert original["changed"] == data["changed"]
+
+
+@pytest.mark.parametrize("system, args, key", [
+    ("astrology", ["--solar", "2000-01-01 12:00", "--zone", "UTC", "--latitude", "51.4779",
+                   "--longitude", "0", "--target-year", "2026", "--house-system", "placidus"], "太阳返照"),
+    ("tarot", ["--spread", "celtic", "--seed", "42"], "凯尔特十字"),
+])
+def test_western_chart_cli(system, args, key, tmp_path):
+    subprocess.run([sys.executable, "-m", "interfaces.cli", "chart", system,
+                    *args, "--out", str(tmp_path)], check=True, encoding="utf-8")
+    assert json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["input"]
+    text = (tmp_path / "chart.md").read_text(encoding="utf-8")
+    assert key in text and "�" not in text

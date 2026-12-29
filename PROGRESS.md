@@ -19,9 +19,9 @@ STATUS: IN PROGRESS
 - [x] 2.3 全量测试与两类真实 CLI 各生成 chart.json、chart.md，中文完整、递归校验通过。
 
 ## Phase 3 西方双核心
-- [ ] 3.1 engines/astrology 使用 MIT astronomy-engine 与 geo_time，日月至冥王星十星、南北交点、ASC/MC 黄经星座度数、Whole Sign/Placidus、庙旺落陷、合冲刑拱六合及容许度、行运、太阳返照、临界预警。references/astrology_framework.md 古典与现代心理合参、双轮严格 Schema。
-- [ ] 3.2 engines/tarot 韦特 78 张大小阿卡纳花色元素数字正逆牌义，secrets 洗抽及固定测试 seed，圣三角、二选一、凯尔特十字、关系牌阵，牌位权重、元素统计、数字及大牌共鸣矩阵。references/tarot_framework.md 与双轮严格 Schema。
-- [ ] 3.3 全量测试、J2000 等标准历元日月上升误差各 <0.05°、依赖锁审计、双 CLI 实排 JSON 与 Markdown。
+- [x] 3.1 engines/astrology 使用 MIT astronomy-engine 与 geo_time，日月至冥王星十星、南北交点、ASC/MC 黄经星座度数、Whole Sign/Placidus、庙旺落陷、合冲刑拱六合及容许度、行运、太阳返照、临界预警。references/astrology_framework.md 古典与现代心理合参、双轮严格 Schema。
+- [x] 3.2 engines/tarot 韦特 78 张大小阿卡纳花色元素数字正逆牌义，secrets 洗抽及固定测试 seed，圣三角、二选一、凯尔特十字、关系牌阵，牌位权重、元素统计、数字及大牌共鸣矩阵。references/tarot_framework.md 与双轮严格 Schema。
+- [x] 3.3 全量测试、J2000 等标准历元日月上升误差各 <0.05°、依赖锁审计、双 CLI 实排 JSON 与 Markdown。
 
 ## Phase 4 三盘共振与离线报告
 - [ ] 4.1 core/cross_validate.py 一次生辰地点并行八字紫微占星，cross_chart.json/md 结构事实及同年行运流年大限对齐表，cross_round1/2 严格 Schema 提炼共振与独有视角。
@@ -64,3 +64,9 @@ STATUS: IN PROGRESS
 - RED：注册表缺少 liuyao，CLI 无此分支。GREEN：`uv run pytest -v` 84 通过，含全部 64 卦唯一归宫、八宫各八卦、世应、伏神、乾变坤纳甲、旺衰关系、进退神、真实随机回放以及所有两轮 Schema 递归校验。无新增运行依赖，未写入真实生辰或用户路径。
 - 在临时目录 d 复跑 2.1 紫微命令。再执行 `uv run python -m interfaces.cli chart liuyao --at "2000-01-01 12:00" --lines 977777 --out "$d/lines"`。替换方式和目录分别为 `--numbers 1 1 1 --out "$d/numbers"`、`--method time --out "$d/time"`、`--method coins --out "$d/coins"`、`--lines 887896 --out "$d/replay"`。全部退出 0。逐文件解析 chart.json、读取 chart.md，中文无乱码。报数与指定卦均为乾为天初爻动变天风姤，时间卦地山谦变水山蹇，当次真实随机 887896 水山蹇变艮为山，回放逐爻完全一致。
 - 续接时先核查 1.2 数据许可和 1.3 代理连通性。若外部阻塞持续，保留未勾选并优先推进可独立验证的 3.1，勿反复提交相同阻塞记录。
+
+### Phase 3 西方双核心
+- RED：注册表、引擎和 CLI 尚无两种西方入口，新增测试先失败。GREEN：`uv run pytest -v` 99 通过。占星按回归黄道地心视位置与月球平均交点，行运可固定 UTC 或使用当前时刻，返照按目标生日附近取最近一次。三处纬度用赤经、赤纬复核 Placidus 昼夜半弧三分，极圈内拒绝无解宫制。
+- 临时目录 d，house 分别取 whole、placidus。实测 `uv run interfaces/cli.py chart astrology --solar "2000-01-01 12:00" --zone UTC --latitude 51.4779 --longitude 0 --target-year 2026 --transit-at 2026-05-01T12:00:00Z --house-system "$house" --out "$d/$house"`。JD 2451545.0 UT 太阳、月亮、上升与参考值 280.369°、223.324°、24.266° 的绝对差为 0.0002614°、0.0001089°、0.0001328°。返照发生在 2025-12-31 19:17:25 UTC，未按自然年硬截断。
+- spread 分别取 triangle、choice、celtic、relationship。实测 `uv run python -m interfaces.cli chart tarot --spread "$spread" --out "$d/$spread"`，四阵真实抽取 3、5、10、6 张，组内无重复，元素总数正确。另运行两次 `uv run python -m interfaces.cli chart tarot --spread celtic --seed 42 --out "$d/seed$r"`，cmp 核对同种子两份 JSON 与 Markdown 均逐字节一致。全部 CLI 退出 0，UTF-8 无乱码。
+- 隐私与许可：仅新增 astronomy-engine 2.1.19（MIT，无传递包），核对 pyproject.toml、uv.lock 和各包许可证元数据（Windows colorama 查对应 PyPI 版本），无 GPL/AGPL 包。样例均为虚拟输入，未提交会话。
