@@ -153,3 +153,14 @@ print(chart.chart_data["pillars"], time.utc, time.true_solar)
 若运行环境已另行配置 timezonefinder，可省略 zone 使用坐标查区。该项目的[边界数据](https://github.com/jannikmi/timezonefinder)受 ODbL 约束，默认安装不包含它。现代边界可能不适用于历史出生地，遇到变更请显式指定当时的时区。
 
 全球模式在原八字命令或会诊 init 上增加 `--latitude 40.71 --longitude -74 --zone America/New_York`。此时按真实 UTC 对照东八区交节表确定年月柱及起运，按出生地真太阳时确定日时柱，重复钟表时间必须显式指定 `--fold 0` 或 `--fold 1`。单独指定经度仍走原有东八区模式。
+
+### 多术数排盘 CLI
+
+在仓库根目录运行。每次指定独立输出目录，生成 UTF-8 的 chart.json 和 chart.md。
+
+```bash
+uv run python -m interfaces.cli chart ziwei --solar '2000-01-01 12:00' --gender male --city 北京 --target-year 2026 --out sessions/ziwei
+uv run python -m interfaces.cli chart liuyao --at '2000-01-01 12:00' --lines 977777 --out sessions/liuyao
+```
+
+紫微支持 `--lunar`、`--leap` 和全球时区参数。详见[紫微合参](references/ziwei_framework.md)。六爻用东八区时刻，六位数字按初爻至上爻排列。可将 `--lines 977777` 换为 `--method coins`、`--method time` 或 `--numbers 1 1 1`，保留返回的 values 可重放随机卦。详见[六爻合参](references/liuyao_framework.md)。

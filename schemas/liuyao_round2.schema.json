@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "critique_of_peer",
+    "self_reflection_and_corrections",
+    "revised_evidence",
+    "final_position_summary"
+  ],
+  "properties": {
+    "critique_of_peer": {
+      "type": "string",
+      "description": "复查对方用神、动变、旬空与月日口径"
+    },
+    "self_reflection_and_corrections": {
+      "type": "string",
+      "description": "自查并纠正漏项"
+    },
+    "revised_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "修订依据"
+    },
+    "final_position_summary": {
+      "type": "string",
+      "description": "区分共识与待核实的分歧"
+    }
+  }
+}

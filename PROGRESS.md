@@ -15,8 +15,8 @@ STATUS: IN PROGRESS
 
 ## Phase 2 东方双核心
 - [x] 2.1 engines/ziwei 参考 MIT iztro，纯 Python 公农历真太阳时、十二宫、十四主星、六吉六煞、禄存天马红鸾天喜、生年与宫干飞星禄权科忌、三方四正夹宫、十年大限流年。references/ziwei_framework.md 三合飞星合参、双轮严格 Schema、至少十组标准黄金盘全部匹配。
-- [ ] 2.2 engines/liuyao 铜钱、时间、报数、指定卦，本变互、京房纳甲、世应六亲六神、月建日辰旺衰旬空伏神、进退神、动爻生克冲合与三合局。references/liuyao_framework.md 增删卜易及卜筮正宗、双轮严格 Schema。
-- [ ] 2.3 全量测试与两类真实 CLI 各生成 chart.json、chart.md，中文完整、递归校验通过。
+- [x] 2.2 engines/liuyao 铜钱、时间、报数、指定卦，本变互、京房纳甲、世应六亲六神、月建日辰旺衰旬空伏神、进退神、动爻生克冲合与三合局。references/liuyao_framework.md 增删卜易及卜筮正宗、双轮严格 Schema。
+- [x] 2.3 全量测试与两类真实 CLI 各生成 chart.json、chart.md，中文完整、递归校验通过。
 
 ## Phase 3 西方双核心
 - [ ] 3.1 engines/astrology 使用 MIT astronomy-engine 与 geo_time，日月至冥王星十星、南北交点、ASC/MC 黄经星座度数、Whole Sign/Placidus、庙旺落陷、合冲刑拱六合及容许度、行运、太阳返照、临界预警。references/astrology_framework.md 古典与现代心理合参、双轮严格 Schema。
@@ -59,3 +59,8 @@ STATUS: IN PROGRESS
 ### Phase 2.1 紫微
 - RED：注册表无 ziwei，公农历共用解析与 interfaces.cli 不存在。GREEN：uv run pytest -v 74 项通过。独立 iztro 2.7.1（MIT，临时环境生成，不加入运行依赖）参考盘 26/26 匹配，覆盖五局、十二时辰、男女、闰月前后半月。逐宫比对宫名干支、大限、主辅星、红鸾天喜和生年四化；宫干飞星另测落宫一致性。详见 tests/fixtures/README.md。
 - 实测 `uv run python -m interfaces.cli chart ziwei --solar "2000-01-01 12:00" --gender male --city 北京 --target-year 2026 --out "$d/ziwei"` 退出 0。JSON 和 Markdown 命身同午、土五局、十四主星、十二宫四十八条宫干飞化，中文无乱码。两份 Schema 递归通过，未加入外部依赖。接口为后续验收预先提供 chart 子命令。
+
+### Phase 2.2–2.3 六爻、梅花与双 CLI 验收
+- RED：注册表缺少 liuyao，CLI 无此分支。GREEN：`uv run pytest -v` 84 通过，含全部 64 卦唯一归宫、八宫各八卦、世应、伏神、乾变坤纳甲、旺衰关系、进退神、真实随机回放以及所有两轮 Schema 递归校验。无新增运行依赖，未写入真实生辰或用户路径。
+- 在临时目录 d 复跑 2.1 紫微命令。再执行 `uv run python -m interfaces.cli chart liuyao --at "2000-01-01 12:00" --lines 977777 --out "$d/lines"`。替换方式和目录分别为 `--numbers 1 1 1 --out "$d/numbers"`、`--method time --out "$d/time"`、`--method coins --out "$d/coins"`、`--lines 887896 --out "$d/replay"`。全部退出 0。逐文件解析 chart.json、读取 chart.md，中文无乱码。报数与指定卦均为乾为天初爻动变天风姤，时间卦地山谦变水山蹇，当次真实随机 887896 水山蹇变艮为山，回放逐爻完全一致。
+- 续接时先核查 1.2 数据许可和 1.3 代理连通性。若外部阻塞持续，保留未勾选并优先推进可独立验证的 3.1，勿反复提交相同阻塞记录。

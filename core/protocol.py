@@ -49,9 +49,11 @@ class EngineRegistry:
     def __init__(self):
         from engines.bazi import BaziEngine
         from engines.ziwei import ZiweiEngine
+        from engines.liuyao import LiuyaoEngine
         self._engines: dict[str, DivinationEngine] = {}
         self.register(BaziEngine())
         self.register(ZiweiEngine())
+        self.register(LiuyaoEngine())
 
     def register(self, engine: DivinationEngine) -> None:
         if not isinstance(engine, DivinationEngine):

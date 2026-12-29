@@ -40,11 +40,18 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="多术数确定性排盘")
     commands = parser.add_subparsers(required=True)
     charts = commands.add_parser("chart").add_subparsers(dest="system", required=True)
-    for system in ("bazi", "ziwei"):
+    for system in ("bazi", "ziwei", "liuyao"):
         chart = charts.add_parser(system)
         chart.add_argument("--out", type=Path, required=True)
         chart.add_argument("--question")
-        _birth(chart, system)
+        if system == "liuyao":
+            chart.add_argument("--at", required=True, help="东八区起卦日期与时刻")
+            cast = chart.add_mutually_exclusive_group(required=True)
+            cast.add_argument("--lines", help="初至上六位 6/7/8/9")
+            cast.add_argument("--numbers", nargs="+", type=int)
+            cast.add_argument("--method", choices=("time", "coins"))
+        else:
+            _birth(chart, system)
     inputs = vars(parser.parse_args(argv))
     output = inputs.pop("out")
     engine = EngineRegistry().get(inputs.pop("system"))
