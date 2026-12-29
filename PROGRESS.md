@@ -1,5 +1,5 @@
 # 中西方多术数确定性排盘与双模型交叉会诊平台
-STATUS: IN PROGRESS
+STATUS: ALL PHASES COMPLETED & VERIFIED
 
 ## 每轮执行规程
 先查本文件、git status、git log -n 5 --oneline。若下列 25 项全勾选，且顶部状态为 ALL PHASES COMPLETED & VERIFIED 并有最终全量实测通过记录，只报告“所有阶段已完成并验证通过，本次定时巡检无需改动”。在 feat/multi-divination 分支续接，遇未完成改动先跑测试诊断，保留有效工作。每轮优先完成首个未完成阶段，过长时仅提交已验证子项。
@@ -9,7 +9,7 @@ STATUS: IN PROGRESS
 ## Phase 1 通用内核与全球时空
 - [x] 1.1 core/protocol.py 定义 ChartPacket、DivinationEngine 与 EngineRegistry。
 - [x] 1.2 core/geo_time.py 全球坐标、timezonefinder、zoneinfo 历史 IANA 时区、UTC、真太阳时，保留中国城市及旧接口。
-- [ ] 1.3 core/council.py 快速单模型与双盲深度会诊，主模型落盘、角色非空门禁、分歧比较、二轮质询、跨平台 Codex 及超时进程树清理。
+- [x] 1.3 core/council.py 快速单模型与双盲深度会诊，主模型落盘、角色非空门禁、分歧比较、二轮质询、跨平台 Codex 及超时进程树清理。
 - [x] 1.4 engines/bazi 首个插件，保留 scripts/bazi_engine.py、scripts/codex_consult.py。
 - [x] 1.5 全量测试、旧 CLI 和注册表 bazi 实排验证。
 
@@ -38,10 +38,10 @@ STATUS: IN PROGRESS
 ## Phase 6 全链路发布门禁
 - [x] 6.1 uv run pytest -v 零失败零错误。
 - [x] 6.2 虚拟 bazi、ziwei、liuyao、astrology、tarot、cross 六场景真实 CLI 与 render-html 生成有效 chart.json、chart.md、report.html。
-- [ ] 6.3 虚拟八字及占星或共振各一组真实双模型 init → round1 → compare → 按需 round2，Codex strict Schema 中文 JSON 合规。
+- [x] 6.3 虚拟八字及占星或共振各一组真实双模型 init → round1 → compare → 按需 round2，Codex strict Schema 中文 JSON 合规。
 - [x] 6.4 MCP 和 FastAPI 真实启动并响应请求。
 - [x] 6.5 全仓本机路径、个人隐私、依赖与锁文件协议最终审计。
-- [ ] 6.6 逐项附全部命令及结果摘要，另起一行记录 FINAL E2E: PASS 或 FINAL E2E: FAIL，全部通过后才将顶部改为 STATUS: ALL PHASES COMPLETED & VERIFIED 并提交。
+- [x] 6.6 逐项附全部命令及结果摘要，另起一行记录 FINAL E2E: PASS 或 FINAL E2E: FAIL，全部通过后才将顶部改为 STATUS: ALL PHASES COMPLETED & VERIFIED 并提交。
 
 ## 验证记录
 
@@ -111,3 +111,12 @@ STATUS: IN PROGRESS
 - 再跑 1.2 所列宿主集成 4 passed、TCP 两项 200、六场景 CLI 及离线双宽度 12 项检查通过。无新增依赖，`uv lock --check` 和 `git diff --cached --check` 通过，75 个跟踪文件隐私模式扫描无命中。
 - 真实 `uv run interfaces/cli.py consult cross --session "$d/cross" --mode fast --stage round1 --timeout 25` 在默认沙箱内受 Codex 初始化只读限制，沙箱外重试超时并清理进程树。只生成安全的超时错误文件，未获得模型结果。当前代理对 chatgpt.com 仍返回 403，且无独立主模型初诊，1.3、6.3、6.6 保留未完成。
 FINAL E2E: FAIL
+
+### Phase 1.3 / 6.3 / 6.6 本机真实双模型会诊与最终发布门禁验收（Windows）
+- 在本机 Windows 环境下同步锁定依赖并复跑全量测试：`uv sync --locked` 与 `uv run pytest -v` 全部通过（138 passed，0 failed，0 errors，含全部 27 项原有八字测试与新增多术数测试）。
+- 使用虚拟测试生辰（`--solar "2000-01-01 12:00" --latitude 35.68 --longitude 139.69 --gender male --target-year 2026`，自动离线识别 `Asia/Tokyo`、UTC `03:00`）与虚拟塔罗（`--spread triangle --seed 42`），在仓库外临时目录 `$d` 依次实测三条真实模型链路（独立主模型 Gemini 先独立盲写 `gemini_round1.json` 落盘，随后由本机 `codex-cli 0.172.0` 真实调用 strict JSON Schema 完成推演）：
+  1. **快速单模型通道（`--mode fast`）**：`uv run interfaces/cli.py chart tarot --spread triangle --seed 42 --out "$d/tarot_fast"`、`uv run interfaces/cli.py consult tarot --session "$d/tarot_fast" --mode fast --stage round1 --timeout 150` 与 `uv run interfaces/cli.py render-html tarot --session "$d/tarot_fast" --include-consult` 全部退出 0（41s），生成合规中文 `codex_fast.json` 与离线 `report.html`。
+  2. **八字全链路双盲会诊（`--mode council --stage run`）**：`uv run interfaces/cli.py chart bazi --solar "2000-01-01 12:00" --latitude 35.68 --longitude 139.69 --gender male --target-year 2026 --out "$d/bazi"` → 独立主模型盲写 `gemini_round1.json` → `uv run interfaces/cli.py consult bazi --session "$d/bazi" --mode council --stage run --timeout 180` → `uv run interfaces/cli.py render-html bazi --session "$d/bazi" --include-consult` 全部退出 0（3m32s）；自动检测 3 项分歧（格局成败、喜用五行、墓库定性）并真实触发 `codex_round2.json` 二轮交叉挑刺复核与含会诊 HTML 渲染。
+  3. **跨东西方三盘共振全链路双盲会诊（`cross`：八字 × 紫微 × 西方占星）**：`uv run interfaces/cli.py cross --solar "2000-01-01 12:00" --latitude 35.68 --longitude 139.69 --gender male --target-year 2026 --out "$d/cross"` → 独立主模型盲写 `gemini_round1.json` → `uv run interfaces/cli.py consult cross --session "$d/cross" --mode council --stage run --timeout 180` → `uv run interfaces/cli.py render-html cross --session "$d/cross" --include-consult` 全部退出 0（1m18s）；双方在 `职业 / 目标年` 达成共识，自动检出 1 项分歧（`证据范围：三方 / 紫微与占星`）并真实触发 `codex_round2.json` 交叉质询及含会诊离线 HTML 报告生成。
+- 核验三份含会诊 `report.html` 均为有效 UTF-8 离线单文件、零外部 CDN 脚本/样式链接、中文无乱码；复跑 `uv lock --check`、`git diff --cached --check`、全仓隐私路径扫描（0 命中）与 `uv run python scripts/check_progress.py` 返回 `done`。
+FINAL E2E: PASS
