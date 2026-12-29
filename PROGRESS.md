@@ -52,3 +52,6 @@ STATUS: IN PROGRESS
 - 1.2 已实现坐标范围校验、显式 IANA、历史夏令时、fold 与空档、UTC 与真太阳时。实测 2000-01-01 当地 12:00 东京与纽约分别为 03:00、17:00 UTC。timezonefinder 代码 MIT，边界数据为 ODbL，未获例外授权前禁止增加该数据依赖。已支持外部已安装的查区接口，本机仅验证缺少该库时明确报错和显式时区回退，未验证自动查区，保留未勾选。
 - 隐私与协议检查：git diff --cached --check 通过，未检出用户目录绝对路径，未提交会话。锁文件仅新增 tzdata（Apache-2.0），既有 typing-extensions 为 PSF-2.0，无 GPL/AGPL 包。工作流 actionlint 校验通过。
 - 1.3 编排、门禁、独立临时目录、fast/council 路由及超时回收已实现。真实 `uv run scripts/codex_consult.py round1 --mode fast --session "$d/session" --timeout 120` 超时并回收进程，最小 Codex 探针确认代理 HTTP CONNECT 403，尚未获得真实模型 JSON。待允许网络访问后续验，禁止标记真实会诊通过。1.5 指定的回归与旧 CLI/注册表验收通过，Phase 1 整体待 1.2、1.3。
+
+### Phase 1 全球时区接入
+- 先新增纽约立春交界测试，确认旧接口不支持 zone，再完成八字插件与两条 CLI 接入。uv run pytest -v 43 通过。临时目录 d，参数 args=(--solar '2024-02-04 03:45' --latitude 40.71 --longitude -74 --zone America/New_York --target-year 2026)，执行 `uv run scripts/bazi_engine.py "${args[@]}" --out "$d/a.json" --md "$d/a.md"` 和 `uv run scripts/codex_consult.py init "${args[@]}" --session "$d/run"` 均成功。cmp 核对两份 JSON 和 Markdown 逐字节一致。UTC 08:45，真太阳时 03:34:52，交节后 17.9 分钟。未引入新包，未记录个人数据。自动坐标查区许可限制仍在，模型网络复查仍为 HTTP CONNECT 403。

@@ -23,7 +23,7 @@ from scripts.bazi_relations import (  # noqa: E402
     scan_four_tombs,
     validate_ganzhi_pillar,
 )
-from scripts.solar_time import compute_true_solar_time  # noqa: E402
+from core.geo_time import birth_clock
 
 JIAZI_60 = [f"{STEMS[i % 10]}{BRANCHES[i % 12]}" for i in range(60)]
 
@@ -172,7 +172,13 @@ def generate_bazi_dossier(
     target_year: int | None = None,
     start_age: int | None = None,
     question: str | None = None,
+    *,
+    latitude: float | None = None,
+    zone: str | None = None,
+    fold: int | None = None,
 ) -> dict:
+    if pillars and any(x is not None for x in (latitude, zone, fold)):
+        raise ValueError("四柱直输没有钟表时间，无法使用全球时区")
     provided = sum(1 for x in (solar, lunar, pillars) if x)
     if provided != 1:
         raise ValueError("必须在 --solar、--lunar、--pillars 三种输入方式中任选且仅选一种。")
@@ -291,16 +297,24 @@ def generate_bazi_dossier(
                 "未提供具体出生时辰，当前暂按 12:00（午时）占位排盘；时柱及相关墓库、神煞、冲合关系仅供参考，建议补充出生时分！"
             )
 
-        solar_res = compute_true_solar_time(raw_solar_dt, city=city, longitude=longitude)
+        solar_res, calendar_dt, geo = birth_clock(
+            raw_solar_dt, city=city, longitude=longitude, latitude=latitude, zone=zone, fold=fold,
+        )
+        input_meta.update(geo)
         warnings.extend(solar_res.warnings)
         true_dt = solar_res.true_solar_dt
 
-        pillar_dict, lunar_obj, ec = _pillars_from_eight_char(true_dt, sect=sect)
+        pillar_dict, local_lunar, ec = _pillars_from_eight_char(true_dt, sect=sect)
+        lunar_obj = local_lunar
+        if geo:
+            # 节气是全球同一时刻，lunar-python 交节表采用东八区。
+            terms, lunar_obj, ec = _pillars_from_eight_char(calendar_dt, sect=sect)
+            pillar_dict.update(year=terms["year"], month=terms["month"])
         day_stem = pillar_dict["day"][0]
 
         input_meta["clock_solar_time"] = raw_solar_dt.strftime("%Y-%m-%d %H:%M:%S")
         input_meta["true_solar_time"] = true_dt.strftime("%Y-%m-%d %H:%M:%S")
-        input_meta["lunar_display"] = str(lunar_obj)
+        input_meta["lunar_display"] = str(local_lunar)
         input_meta["city_matched"] = solar_res.city_matched
         input_meta["longitude"] = solar_res.longitude
         input_meta["total_solar_offset_minutes"] = solar_res.total_offset_minutes
@@ -332,25 +346,40 @@ def generate_bazi_dossier(
                     **alt_pillars,
                 }
 
+        alternate = boundary_alternates["alternate_sect_pillars"]
+        if geo and alternate:
+            alternate.update(year=pillar_dict["year"], month=pillar_dict["month"])
+
         # 节气交节精确分钟与距离
         prev_jie = lunar_obj.getPrevJie()
         next_jie = lunar_obj.getNextJie()
         pj_dt, _ = _parse_datetime_str(prev_jie.getSolar().toYmdHms())
         nj_dt, _ = _parse_datetime_str(next_jie.getSolar().toYmdHms())
-        min_since_prev = (true_dt - pj_dt).total_seconds() / 60.0
-        min_to_next = (nj_dt - true_dt).total_seconds() / 60.0
+        min_since_prev = (calendar_dt - pj_dt).total_seconds() / 60.0
+        min_to_next = (nj_dt - calendar_dt).total_seconds() / 60.0
 
         if abs(min_since_prev) <= 120.0 or abs(min_to_next) <= 120.0:
             near_name = prev_jie.getName() if abs(min_since_prev) <= abs(min_to_next) else next_jie.getName()
             near_min = min(abs(min_since_prev), abs(min_to_next))
-            note = f"出生真太阳时距离节气【{near_name}】交节仅 {near_min:.1f} 分钟，月柱（或年柱）处于换令极敏感区间！"
+            note = f"出生时刻距离节气【{near_name}】交节仅 {near_min:.1f} 分钟，月柱（或年柱）处于换令极敏感区间！"
             warnings.append(note)
             boundary_alternates["jieqi_boundary_note"] = note
 
+        ming, shen = ec.getMingGong(), ec.getShenGong()
+        if geo:
+            # 月支从寅起，命宫时支从寅起、身宫时支从子起。
+            month = (BRANCHES.index(pillar_dict["month"][1]) - 2) % 12 + 1
+            hour = BRANCHES.index(pillar_dict["hour"][1])
+            tiger = (STEMS.index(pillar_dict["year"][0]) + 1) * 2
+            def palace(offset):
+                index = (offset - 1) % 12
+                return STEMS[(tiger + index) % 10] + BRANCHES[(index + 2) % 12]
+            ming = palace(14 - month - ((hour - 2) % 12 + 1))
+            shen = palace(month + hour + 1)
         base_meta = {
             "tai_yuan": f"{ec.getTaiYuan()}({NAYIN_60[ec.getTaiYuan()]})",
-            "ming_gong": f"{ec.getMingGong()}({NAYIN_60[ec.getMingGong()]})",
-            "shen_gong": f"{ec.getShenGong()}({NAYIN_60[ec.getShenGong()]})",
+            "ming_gong": f"{ming}({NAYIN_60[ming]})",
+            "shen_gong": f"{shen}({NAYIN_60[shen]})",
             "prev_jie": {
                 "name": prev_jie.getName(),
                 "time": prev_jie.getSolar().toYmdHms(),
@@ -505,7 +534,12 @@ def render_dossier_markdown(dossier: dict) -> str:
     lines.append("## 一、本底信息与临界校验")
     lines.append(f"- **造别**：{inp['gender_label']} | **输入**：`{inp['raw_input']}` ({inp['mode']})")
     if inp.get("true_solar_time"):
-        loc = inp.get("city_matched") or (f"东经 {inp['longitude']}°" if inp.get("longitude") else "标准北京时间(120.0°E)")
+        lon = inp.get("longitude")
+        loc = inp.get("city_matched") or "标准北京时间(120.0°E)"
+        if lon is not None and not inp.get("city_matched"):
+            loc = f"{'西经' if lon < 0 else '东经'} {abs(lon)}°"
+        if inp.get("zone"):
+            lines.append(f"- **时区**：{inp['zone']} | UTC {inp['utc']}（交节表为 UTC+8）")
         lines.append(
             f"- **钟表公历**：{inp['clock_solar_time']} | **真太阳时**：{inp['true_solar_time']}（{loc}，总修正 {inp['total_solar_offset_minutes']} 分钟）"
         )

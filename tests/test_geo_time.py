@@ -38,3 +38,22 @@ def test_coordinate_lookup():
         t = resolve_time(datetime(2000, 1, 1, 12), 35.68, 139.69)
     assert t.local.tzinfo.key == "Asia/Tokyo"
     assert t.utc == datetime(2000, 1, 1, 3, tzinfo=UTC)
+
+
+def test_global_chart_uses_absolute_solar_term_and_local_hour():
+    from core.protocol import EngineRegistry
+    engine = EngineRegistry().get("bazi")
+    # 2024 立春 16:26 北京时间 = 03:26 纽约时间
+    def chart(time):
+        return engine.compute(solar=f"2024-02-04 {time}", zone="America/New_York",
+                              latitude=40.71, longitude=-74, target_year=2026)
+    before, after = chart("03:10"), chart("03:45")
+    assert before.chart_data["pillars"]["year"] == "癸卯"
+    assert after.chart_data["pillars"]["year"] == "甲辰"
+    assert after.chart_data["pillars"]["month"] == "丙寅"
+    assert after.chart_data["pillars"]["hour"][1] == "寅"
+    assert after.input_meta["utc"] == "2024-02-04T08:45:00+00:00"
+    assert "西经" in after.chart_md and "America/New_York" in after.chart_md
+    assert after.chart_data["boundary_alternates"]["jieqi_boundary_note"]
+    with pytest.raises(ValueError):
+        engine.compute(solar="2024-02-04 03:45", zone="America/New_York")

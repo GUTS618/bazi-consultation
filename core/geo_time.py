@@ -4,14 +4,18 @@ from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from scripts.solar_time import equation_of_time_minutes
+from scripts.solar_time import SolarTimeResult, compute_true_solar_time
 
 
 @dataclass(frozen=True)
 class GeoTime:
     local: datetime
     utc: datetime
-    true_solar: datetime
+    solar: SolarTimeResult
+
+    @property
+    def true_solar(self) -> datetime:
+        return self.solar.true_solar_dt
 
 
 @lru_cache(maxsize=1)
@@ -48,5 +52,19 @@ def resolve_time(wall: datetime, latitude: float, longitude: float, *,
     if fold is not None and fold not in candidates:
         raise ValueError("fold 与该时刻不符")
     local, utc = candidates[fold or 0]
-    minutes = longitude * 4 + equation_of_time_minutes(utc)
-    return GeoTime(local, utc, utc.replace(tzinfo=None) + timedelta(minutes=minutes))
+    return GeoTime(local, utc, compute_true_solar_time(wall, longitude=longitude, utc=utc))
+
+
+def birth_clock(wall, *, city=None, longitude=None, latitude=None, zone=None, fold=None):
+    """Return the solar clock, calendar reference (UTC+8), and input metadata."""
+    if latitude is None and zone is None and fold is None:
+        solar = compute_true_solar_time(wall, city, longitude)
+        return solar, solar.true_solar_dt, {}
+    if latitude is None or longitude is None:
+        raise ValueError("全球排盘需要同时提供纬度和经度")
+    instant = resolve_time(wall, latitude, longitude, zone=zone, fold=fold)
+    calendar = instant.utc.replace(tzinfo=None) + timedelta(hours=8)
+    return instant.solar, calendar, {
+        "latitude": latitude, "zone": instant.local.tzinfo.key,
+        "fold": instant.local.fold, "utc": instant.utc.isoformat(),
+    }
