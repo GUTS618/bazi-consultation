@@ -52,12 +52,14 @@ class EngineRegistry:
         from engines.liuyao import LiuyaoEngine
         from engines.astrology import AstrologyEngine
         from engines.tarot import TarotEngine
+        from core.cross_validate import CrossEngine
         self._engines: dict[str, DivinationEngine] = {}
         self.register(BaziEngine())
         self.register(ZiweiEngine())
         self.register(LiuyaoEngine())
         self.register(AstrologyEngine())
         self.register(TarotEngine())
+        self.register(CrossEngine(self))
 
     def register(self, engine: DivinationEngine) -> None:
         if not isinstance(engine, DivinationEngine):

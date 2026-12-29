@@ -1,0 +1,85 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "model_role",
+    "theme",
+    "support",
+    "period",
+    "bazi",
+    "ziwei",
+    "astrology",
+    "convergence",
+    "counterevidence",
+    "verification_anchors",
+    "overall_summary"
+  ],
+  "properties": {
+    "model_role": {
+      "type": "string",
+      "description": "独立初诊身份"
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "关系",
+        "职业",
+        "资源",
+        "学习",
+        "自我发展",
+        "其他",
+        "暂不确定"
+      ]
+    },
+    "support": {
+      "type": "string",
+      "enum": [
+        "三方",
+        "八字与紫微",
+        "八字与占星",
+        "紫微与占星",
+        "证据不足"
+      ]
+    },
+    "period": {
+      "type": "string",
+      "enum": [
+        "长期结构",
+        "目标年",
+        "局部时段",
+        "时间不明"
+      ]
+    },
+    "bazi": {
+      "type": "string",
+      "description": "八字的具体依据及独有视角"
+    },
+    "ziwei": {
+      "type": "string",
+      "description": "紫微的具体依据及独有视角"
+    },
+    "astrology": {
+      "type": "string",
+      "description": "占星的具体依据及独有视角"
+    },
+    "convergence": {
+      "type": "string",
+      "description": "可交叉验证的共振假设或证据不足说明"
+    },
+    "counterevidence": {
+      "type": "string",
+      "description": "反例与时间口径"
+    },
+    "verification_anchors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "开放式核对问题"
+    },
+    "overall_summary": {
+      "type": "string",
+      "description": "共识和不确定性"
+    }
+  }
+}

@@ -175,3 +175,14 @@ uv run python -m interfaces.cli chart tarot --spread celtic --out sessions/tarot
 占星须提供当地出生时分与经纬度。默认整宫制 whole，极圈内不使用 Placidus。按月球平均交点排盘，不带偏移的行运时刻会被拒绝；不指定行运时刻时取当前 UTC。返照按目标生日附近的精确时刻与出生地计算，可能跨年。详见[星历与宫制说明](references/astrology_framework.md)。
 
 塔罗牌阵支持 triangle（圣三角）、choice（二选一）、celtic（凯尔特十字）、relationship（关系牌阵）。默认用系统安全随机源洗牌和抽取方向。仅在测试时加 `--seed 42` 复现。详见[牌位与统计口径](references/tarot_framework.md)。
+
+### 三盘对齐与离线报告
+
+```bash
+uv run python -m interfaces.cli cross --solar "2000-01-01 12:00" --latitude 39.9 --longitude 116.4 --zone Asia/Shanghai --gender male --target-year 2026 --out sessions/cross
+uv run python -m interfaces.cli render-html cross --session sessions/cross
+```
+
+三盘并行计算使用同一出生地钟表时间，交叉核对 UTC。目标年默认用当地 7 月 1 日中午作为行运快照，亦可用带偏移的 `--transit-at` 指定当年时刻。流年换年口径参见[三盘合参](references/cross_framework.md)。输出 cross_chart.json、cross_chart.md 和同内容的 chart.json、chart.md。
+
+将 render-html 后的 cross 替换为 bazi、ziwei、liuyao、astrology 或 tarot，并传相应目录，可生成单文件 report.html。默认不含会诊记录；加 `--include-consult` 读取本次会诊及验盘锚点，双模型记录须先通过两份初诊的角色和内容校验。报告不加载外部资源，勾选状态不上传或持久保存。分享前检查问题与个人资料。

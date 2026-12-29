@@ -195,6 +195,29 @@ class Council:
         _require_content(data)
         self.engine.validate_round1(data)
 
+    def read_results(self) -> dict:
+        """Read a single session without bypassing the blind gate or trusting cached comparisons."""
+        results = {}
+        if any((self.session / name).exists() for name in (
+            "gemini_round1.json", "codex_round1.json", "comparison.json",
+            "codex_round2.json", "gemini_round2.json",
+        )):
+            primary = self._diagnosis(True)
+            peer = self._diagnosis(False)
+            results.update(gemini_round1=primary, codex_round1=peer,
+                           comparison=self.engine.compare_round1(primary, peer))
+            for name in ("gemini_round2", "codex_round2"):
+                path = self.session / f"{name}.json"
+                if path.is_file():
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    jsonschema.validate(data, self.engine.get_round2_schema())
+                    results[name] = data
+        elif (self.session / "codex_fast.json").is_file():
+            data = json.loads((self.session / "codex_fast.json").read_text(encoding="utf-8"))
+            self._check(data, primary=False)
+            results["codex_fast"] = data
+        return results
+
     def _invoke(self, prompt, schema, name, **options):
         # Keep the primary diagnosis out of the peer's working directory.
         destination = self.session / name

@@ -24,9 +24,9 @@ STATUS: IN PROGRESS
 - [x] 3.3 全量测试、J2000 等标准历元日月上升误差各 <0.05°、依赖锁审计、双 CLI 实排 JSON 与 Markdown。
 
 ## Phase 4 三盘共振与离线报告
-- [ ] 4.1 core/cross_validate.py 一次生辰地点并行八字紫微占星，cross_chart.json/md 结构事实及同年行运流年大限对齐表，cross_round1/2 严格 Schema 提炼共振与独有视角。
-- [ ] 4.2 core/html_report.py 纯 Python 离线单文件，水墨四柱色卡、可点击十二宫、六爻本变 SVG、交互星盘行星相位 SVG、塔罗牌阵、双模型折叠、验盘打卡与免责。
-- [ ] 4.3 全量测试与六类真实 HTML 验证结构、SVG 渲染、无 CDN、无乱码。
+- [x] 4.1 core/cross_validate.py 一次生辰地点并行八字紫微占星，cross_chart.json/md 结构事实及同年行运流年大限对齐表，cross_round1/2 严格 Schema 提炼共振与独有视角。
+- [x] 4.2 core/html_report.py 纯 Python 离线单文件，水墨四柱色卡、可点击十二宫、六爻本变 SVG、交互星盘行星相位 SVG、塔罗牌阵、双模型折叠、验盘打卡与免责。
+- [x] 4.3 全量测试与六类真实 HTML 验证结构、SVG 渲染、无 CDN、无乱码。
 
 ## Phase 5 一核多端
 - [ ] 5.1 interfaces/cli.py 统一 chart、consult、cross、render-html 覆盖五术与共振。
@@ -70,3 +70,13 @@ STATUS: IN PROGRESS
 - 临时目录 d，house 分别取 whole、placidus。实测 `uv run interfaces/cli.py chart astrology --solar "2000-01-01 12:00" --zone UTC --latitude 51.4779 --longitude 0 --target-year 2026 --transit-at 2026-05-01T12:00:00Z --house-system "$house" --out "$d/$house"`。JD 2451545.0 UT 太阳、月亮、上升与参考值 280.369°、223.324°、24.266° 的绝对差为 0.0002614°、0.0001089°、0.0001328°。返照发生在 2025-12-31 19:17:25 UTC，未按自然年硬截断。
 - spread 分别取 triangle、choice、celtic、relationship。实测 `uv run python -m interfaces.cli chart tarot --spread "$spread" --out "$d/$spread"`，四阵真实抽取 3、5、10、6 张，组内无重复，元素总数正确。另运行两次 `uv run python -m interfaces.cli chart tarot --spread celtic --seed 42 --out "$d/seed$r"`，cmp 核对同种子两份 JSON 与 Markdown 均逐字节一致。全部 CLI 退出 0，UTF-8 无乱码。
 - 隐私与许可：仅新增 astronomy-engine 2.1.19（MIT，无传递包），核对 pyproject.toml、uv.lock 和各包许可证元数据（Windows colorama 查对应 PyPI 版本），无 GPL/AGPL 包。样例均为虚拟输入，未提交会话。
+
+### Phase 4 三盘合参与离线报告
+- RED：cross 注册、HTML 模块和命令缺失，另确认导出会诊时未校验初诊会绕过门禁。GREEN：`uv run pytest -v` 109 通过。含三线程屏障、异地时刻、年份对齐、双轮严格 Schema、六类报告结构、内容转义及防偷看校验。
+- 真实命令均退出 0。以临时目录 d、`cli=(uv run python -m interfaces.cli)`、`birth=(--solar '2000-01-01 12:00' --latitude 39.9 --longitude 116.4 --zone Asia/Shanghai --target-year 2026)` 执行：
+  - k 为 bazi、ziwei：`"${cli[@]}" chart "$k" "${birth[@]}" --gender male --out "$d/$k"`。
+  - `"${cli[@]}" chart astrology "${birth[@]}" --transit-at 2026-07-01T04:00:00Z --out "$d/astrology"`。
+  - `"${cli[@]}" chart liuyao --at "2000-01-01 12:00" --lines 977777 --out "$d/liuyao"`。
+  - `"${cli[@]}" chart tarot --spread celtic --seed 42 --out "$d/tarot"`。
+  - `"${cli[@]}" cross "${birth[@]}" --gender male --out "$d/cross"`。三盘出生时刻 04:00 UTC，2026 丙午、甲戌大运、戊辰大限。cmp 核对两套文件名内容一致。
+  - k 遍历六场景：`"${cli[@]}" render-html "$k" --session "$d/$k"`。实测断网 Chromium，受管理浏览器禁止 file:// 导航，改用 Playwright set_content 直接加载每份生成文件原文。1280 与 375 像素共 12 次验证均通过，无外部请求、脚本报错、横向溢出或乱码，宫位切换、星体高亮、回车恢复、六爻 SVG、勾选均正常。无新增依赖，样例未入库。

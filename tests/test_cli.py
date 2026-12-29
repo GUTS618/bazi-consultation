@@ -43,3 +43,14 @@ def test_western_chart_cli(system, args, key, tmp_path):
     assert json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["input"]
     text = (tmp_path / "chart.md").read_text(encoding="utf-8")
     assert key in text and "�" not in text
+
+
+def test_cross_and_render_cli(tmp_path):
+    cmd = [sys.executable, "-m", "interfaces.cli"]
+    subprocess.run(cmd + ["cross", "--solar", "2000-01-01 12:00", "--latitude", "39.9",
+                          "--longitude", "116.4", "--zone", "Asia/Shanghai", "--gender", "male",
+                          "--target-year", "2026", "--out", str(tmp_path)], check=True, encoding="utf-8")
+    for suffix in ("json", "md"):
+        assert (tmp_path / f"cross_chart.{suffix}").read_bytes() == (tmp_path / f"chart.{suffix}").read_bytes()
+    subprocess.run(cmd + ["render-html", "cross", "--session", str(tmp_path)], check=True, encoding="utf-8")
+    assert "三盘" in (tmp_path / "report.html").read_text(encoding="utf-8")

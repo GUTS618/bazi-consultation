@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2", "astronomy-engine==2.1.19"]
+# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2", "astronomy-engine==2.1.19", "jsonschema>=4.22.0"]
 # ///
 """Unified deterministic chart entry point."""
 import argparse
@@ -33,26 +33,41 @@ def _birth(parser, system):
     parser.add_argument("--target-year", type=int)
 
 
+def _sky(chart):
+    chart.add_argument("--solar", required=True, help="出生地钟表时间，必须包含时分")
+    chart.add_argument("--latitude", type=float, required=True)
+    chart.add_argument("--longitude", type=float, required=True)
+    chart.add_argument("--zone", help="IANA 时区")
+    chart.add_argument("--fold", type=int, choices=(0, 1))
+    chart.add_argument("--target-year", type=int)
+    chart.add_argument("--house-system", choices=("whole", "placidus"), default="whole")
+    chart.add_argument("--transit-at", help="含 UTC 偏移的行运时刻，默认当前")
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="多术数确定性排盘")
-    commands = parser.add_subparsers(required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    cross = commands.add_parser("cross")
+    _sky(cross)
+    cross.add_argument("--gender", required=True, choices=("male", "female"))
+    cross.add_argument("--sect", type=int, choices=(1, 2), default=2)
+    cross.add_argument("--question")
+    cross.add_argument("--out", type=Path, required=True)
+    cross.set_defaults(system="cross")
+    render = commands.add_parser("render-html")
+    render.add_argument("system", choices=("bazi", "ziwei", "liuyao", "astrology", "tarot", "cross"))
+    render.add_argument("--session", required=True, type=Path)
+    render.add_argument("--include-consult", action="store_true")
     charts = commands.add_parser("chart").add_subparsers(dest="system", required=True)
     for system in ("bazi", "ziwei", "liuyao", "astrology", "tarot"):
         chart = charts.add_parser(system)
         chart.add_argument("--out", type=Path, required=True)
         chart.add_argument("--question")
         if system == "astrology":
-            chart.add_argument("--solar", required=True, help="出生地钟表时间，必须包含时分")
-            chart.add_argument("--latitude", type=float, required=True)
-            chart.add_argument("--longitude", type=float, required=True)
-            chart.add_argument("--zone", help="IANA 时区")
-            chart.add_argument("--fold", type=int, choices=(0, 1))
-            chart.add_argument("--target-year", type=int)
-            chart.add_argument("--house-system", choices=("whole", "placidus"), default="whole")
-            chart.add_argument("--transit-at", help="含 UTC 偏移的行运时刻，默认当前")
+            _sky(chart)
         elif system == "tarot":
             from engines.tarot import SPREADS
             chart.add_argument("--spread", choices=tuple(SPREADS), default="triangle")
@@ -66,6 +81,10 @@ def main(argv=None):
         else:
             _birth(chart, system)
     inputs = vars(parser.parse_args(argv))
+    if inputs.pop("command") == "render-html":
+        from core.html_report import render_session
+        print(render_session(**inputs))
+        return
     output = inputs.pop("out")
     engine = EngineRegistry().get(inputs.pop("system"))
     try:
@@ -73,9 +92,10 @@ def main(argv=None):
     except (ValueError, ZoneInfoNotFoundError, RuntimeError) as exc:
         parser.error(str(exc))
     output.mkdir(parents=True, exist_ok=True)
-    (output / "chart.json").write_text(json.dumps(packet.chart_data, ensure_ascii=False, indent=2),
-                                       encoding="utf-8")
-    (output / "chart.md").write_text(packet.chart_md, encoding="utf-8")
+    for name in (("chart", "cross_chart") if packet.system == "cross" else ("chart",)):
+        (output / f"{name}.json").write_text(
+            json.dumps(packet.chart_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        (output / f"{name}.md").write_text(packet.chart_md, encoding="utf-8")
     print(f"{packet.system} 排盘完成，已生成 chart.json 和 chart.md")
 
 
