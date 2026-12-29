@@ -1,0 +1,81 @@
+name: Multi-divination development
+on:
+  schedule:
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: multi-divination-development
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  advance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: feat/multi-divination
+          fetch-depth: 5
+          persist-credentials: false
+      - id: state
+        run: |
+          git status
+          git log -n 5 --oneline
+          state=$(python3 scripts/check_progress.py)
+          if [[ "$state" == done ]]; then
+            echo '所有阶段已完成并验证通过，本次定时巡检无需改动'
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        if: steps.state.outputs.state == 'pending'
+        with:
+          enable-cache: false
+      - name: Prepare runner
+        if: steps.state.outputs.state == 'pending'
+        run: |
+          uv sync --locked
+          npm install -g @openai/codex@0.180.0
+      - name: Advance first unfinished phase
+        if: steps.state.outputs.state == 'pending'
+        env:
+          CODEX_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [[ -z "$CODEX_API_KEY" ]]; then
+            echo "::error::Configure OPENAI_API_KEY in Actions secrets"
+            exit 1
+          fi
+          codex exec --ephemeral -s workspace-write -c 'shell_environment_policy.exclude=["CODEX_API_KEY","GITHUB_TOKEN"]' - <<'PROMPT'
+          读取 PROGRESS.md，按其中全部规程推进当前第一个未完成阶段。先查状态和历史，严格逐模块 RED → GREEN，
+          全量测试通过后做真实端到端验收，隐私、许可校验后写入进度与命令证据。遇阻只能保留已验证且测试全绿的子项。
+          不修改 .github、凭据或 git 配置，不执行 git 提交、推送，后续独立步骤会验证、提交并推送。
+          不使用真实个人资料，严禁以 mock 或跳过测试替代真实验收。无可验证进展时保持工作区干净并说明阻塞。
+          PROMPT
+      - name: Verify and commit checkpoint
+        if: steps.state.outputs.state == 'pending'
+        id: verify
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then exit 0; fi
+          git diff --quiet HEAD -- PROGRESS.md && { echo "Missing progress record"; exit 1; }
+          uv sync --locked
+          uv run pytest -v
+          git add -- PROGRESS.md
+          for path in core engines interfaces scripts tests schemas references README.md SKILL.md pyproject.toml uv.lock; do
+            if [[ -e "$path" ]]; then git add -- "$path"; fi
+          done
+          git diff --cached --check
+          if git grep --cached -IlEi 'C:[/\\]Users[/\\]' -- .; then exit 1; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'feat: verified multi-divination checkpoint'
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - name: Push only to development branch
+        if: steps.verify.outputs.ready == 'yes'
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$PUSH_TOKEN"; }; f' push origin HEAD:refs/heads/feat/multi-divination
