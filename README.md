@@ -113,7 +113,7 @@ uv run scripts/codex_consult.py compare --session ./sessions/demo
 uv run scripts/codex_consult.py round2 --session ./sessions/demo --timeout 180
 ```
 
-单模型快速模式可在 init 后加 `round1 --mode fast --session ./sessions/demo`，只生成 `codex_fast.json`，不进入双盲比较。每次会诊使用独立新目录。两种模式都会向 Codex 提交问题和排盘内容，请先取得授权并去除身份信息。医疗、投资或心理危机请寻求相应专业支持。
+单模型快速模式可在 init 后加 `round1 --mode fast --session ./sessions/demo`，只生成 `codex_fast.json`，不进入双盲比较。每次会诊使用独立新目录。已有会诊记录时，CLI 会拒绝覆盖内容不同的标准排盘文件。若 Codex 重试失败，旧结果会保留，比较和报告导出会停止使用该结果，直到对应步骤重试成功。两种模式都会向 Codex 提交问题和排盘内容，请先取得授权并去除身份信息。医疗、投资或心理危机请寻求相应专业支持。
 
 ### 4. 运行自动化测试
 

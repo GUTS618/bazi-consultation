@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+from jsonschema import ValidationError
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
@@ -28,6 +30,7 @@ from core.council import (  # noqa: E402,F401
     Council, _default_codex_bin, _kill_process_tree, _load_and_validate_json,
     build_codex_exec_command, resolve_codex_bin, run_codex_with_schema,
 )
+from core.session_files import write_chart_files  # noqa: E402
 from core.protocol import ChartPacket  # noqa: E402
 from engines.bazi import (  # noqa: E402,F401
     BaziEngine, _read_references_bundle, build_round1_prompt, build_round2_prompt,
@@ -84,7 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8")
 
-    args = build_cli().parse_args(argv)
+    parser = build_cli()
+    args = parser.parse_args(argv)
     session_dir = Path(args.session).resolve()
     session_dir.mkdir(parents=True, exist_ok=True)
 
@@ -103,14 +107,23 @@ def main(argv: list[str] | None = None) -> int:
             start_age=args.start_age,
             question=args.question,
         )
-        dossier, md = packet.chart_data, packet.chart_md
-        (session_dir / "chart.json").write_text(
-            json.dumps(dossier, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        (session_dir / "chart.md").write_text(md, encoding="utf-8")
+        try:
+            write_chart_files(packet.chart_data, packet.chart_md, json_path=session_dir / "chart.json",
+                              md_path=session_dir / "chart.md")
+        except ValueError as exc:
+            parser.error(str(exc))
         print(f"已生成确定性排盘档案：{session_dir / 'chart.json'} 与 {session_dir / 'chart.md'}")
         return 0
 
+    try:
+        return _consult(args, session_dir)
+    except (ValidationError, json.JSONDecodeError, UnicodeDecodeError):
+        parser.error("会诊 JSON 未通过结构校验")
+    except (OSError, RuntimeError, ValueError) as exc:
+        parser.error(str(exc))
+
+
+def _consult(args, session_dir: Path) -> int:
     if args.cmd == "compare":
         comp = compare_round1_diagnoses(session_dir, force_round2=args.force_round2)
         print(json.dumps(comp, ensure_ascii=False, indent=2))

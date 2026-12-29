@@ -19,6 +19,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from core.session_files import write_chart_files
 from scripts.solar_time import compute_true_solar_time
 from engines.bazi.chart import *  # noqa: F401,F403,E402 - legacy public exports
 from engines.bazi.chart import (  # noqa: F401,E402
@@ -75,14 +76,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     md_text = render_dossier_markdown(dossier)
 
-    if args.out:
-        out_path = Path(args.out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(dossier, ensure_ascii=False, indent=2), encoding="utf-8")
-    if args.md:
-        md_path = Path(args.md)
-        md_path.parent.mkdir(parents=True, exist_ok=True)
-        md_path.write_text(md_text, encoding="utf-8")
+    try:
+        write_chart_files(dossier, md_text, json_path=Path(args.out) if args.out else None,
+                          md_path=Path(args.md) if args.md else None)
+    except ValueError as exc:
+        parser.error(str(exc))
     if not args.out and not args.md:
         print(md_text)
 

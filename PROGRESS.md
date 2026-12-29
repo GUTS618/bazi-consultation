@@ -103,4 +103,11 @@ STATUS: IN PROGRESS
 - 复跑 Phase 4 六场景命令，省略 --zone，真实文件及断网 Chromium 两种宽度 12 组检查通过。复跑 Phase 5 宿主 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest checks -q`，4 passed，1 条客户端弃用提示。MCP 和 Web 均能返回时区候选，无问题文本回显。另复跑 6.4 的 TCP 请求，均 200。
 - `uv lock --check` 与 `git diff --cached --check` 通过。74 个跟踪文件按 UTF-8 检查，未检出本机用户路径、会话、常见令牌或私钥头。锁文件仅新增获准的边界数据，无新增 GPL/AGPL。
 - 剩余 1.3、6.3、6.6。独立主模型与 Codex 实测仍待完成，最终发布前须重跑全部验收。
+
+### Phase 1.3 会诊目录与失败重试保护（部分验收）
+- TDD 先复现 6 个覆盖旧排盘或沿用失败前结果的用例和 2 个结构校验错误回显输入的用例。修复后 `uv run pytest -v` 138 passed。三条排盘入口在写入前检查所有目标，已有会诊时允许原样重放，拒绝把不同排盘写入同一组标准文件。失败重试保留旧结果文件，有错误标记时禁止读取对应旧结果用于比较或报告。
+- 沿用 1.2 的东京参数，在新临时目录 d 运行 `uv run scripts/codex_consult.py init "${args[@]}" --session "$d/bazi"` 和 `uv run interfaces/cli.py cross "${args[@]}" --out "$d/cross"`，均退出 0。分别执行 `uv run interfaces/cli.py consult "$k" --session "$d/$k" --stage round1`，两者均在缺少独立主模型初诊时正确拦截，无 Codex 初诊产物。
+- 仅在临时八字目录放入故意不符合 Schema 的拒绝测试输入。重跑同一 init 退出 0。改用新日期执行 init、旧 bazi_engine.py 指定 --md 为 chart.md、统一 CLI chart tarot 和 cross 指向原目录均被拒绝，原文件经 sha256sum 复核不变，无部分输出。`uv run scripts/codex_consult.py compare --session "$d/bazi"` 和 `uv run interfaces/cli.py render-html bazi --session "$d/bazi" --include-consult` 均按预期退出 2，无输入内容回显，无报告。以上仅验证拒绝路径。
+- 再跑 1.2 所列宿主集成 4 passed、TCP 两项 200、六场景 CLI 及离线双宽度 12 项检查通过。无新增依赖，`uv lock --check` 和 `git diff --cached --check` 通过，75 个跟踪文件隐私模式扫描无命中。
+- 真实 `uv run interfaces/cli.py consult cross --session "$d/cross" --mode fast --stage round1 --timeout 25` 在默认沙箱内受 Codex 初始化只读限制，沙箱外重试超时并清理进程树。只生成安全的超时错误文件，未获得模型结果。当前代理对 chatgpt.com 仍返回 403，且无独立主模型初诊，1.3、6.3、6.6 保留未完成。
 FINAL E2E: FAIL

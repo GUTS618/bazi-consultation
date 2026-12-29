@@ -67,3 +67,43 @@ def test_consult_compare_without_network(tmp_path):
     result = subprocess.run(cmd + ["consult", "bazi", "--session", str(tmp_path), "--stage", "compare"],
                             capture_output=True, check=True, encoding="utf-8")
     assert json.loads(result.stdout)["needs_round2"]
+
+
+@pytest.mark.parametrize("entry,marker", [
+    ("unified", "gemini_round1.json"),
+    ("init", "codex_round1.json"),
+    ("bazi", "codex_fast.json"),
+    ("cross", "gemini_round2.json"),
+])
+def test_new_chart_cannot_inherit_diagnosis(tmp_path, entry, marker):
+    args = ["--solar", "2000-01-01 12:00", "--gender", "male"]
+    folder = str(tmp_path)
+    commands = {
+        "unified": ["-m", "interfaces.cli", "chart", "bazi", "--out", folder],
+        "init": ["scripts/codex_consult.py", "init", "--session", folder],
+        "bazi": ["scripts/bazi_engine.py", "--out", str(tmp_path / "other.json"),
+                 "--md", str(tmp_path / "chart.md")],
+        "cross": ["-m", "interfaces.cli", "cross", "--out", folder,
+                  "--latitude", "39.9", "--longitude", "116.4"],
+    }
+    original = {marker: "旧会诊", "chart.json": "旧排盘", "chart.md": "旧报告"}
+    for name, text in original.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    result = subprocess.run([sys.executable, *commands[entry], *args],
+                            capture_output=True, encoding="utf-8")
+    assert result.returncode == 2 and "新目录" in result.stderr
+    assert {f.name: f.read_text(encoding="utf-8") for f in tmp_path.iterdir()} == original
+
+
+@pytest.mark.parametrize("entry", ["render", "compare"])
+def test_invalid_diagnosis_does_not_disclose_contents(tmp_path, entry):
+    from interfaces.cli import main
+    main(["chart", "bazi", "--solar", "2000-01-01 12:00", "--out", str(tmp_path)])
+    (tmp_path / "gemini_round1.json").write_text('{"question":"不应输出的内容"}', encoding="utf-8")
+    command = (["-m", "interfaces.cli", "render-html", "bazi", "--include-consult"]
+               if entry == "render" else ["scripts/codex_consult.py", "compare"])
+    result = subprocess.run([sys.executable, *command, "--session", str(tmp_path)],
+                            capture_output=True, encoding="utf-8")
+    assert "不应输出的内容" not in result.stderr + result.stdout
+    assert result.returncode == 2 and "结构校验" in result.stderr
+    assert not (tmp_path / "report.html").exists()

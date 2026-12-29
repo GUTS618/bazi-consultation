@@ -13,6 +13,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from core.protocol import ChartPacket, EngineRegistry
+from core.session_files import write_chart_files
 
 
 def _birth(parser, system):
@@ -116,30 +117,27 @@ def main(argv=None):
             _birth(chart, system)
     inputs = vars(parser.parse_args(argv))
     command = inputs.pop("command")
-    if command == "consult":
+    if command in ("consult", "render-html"):
         from jsonschema import ValidationError
         try:
-            print(json.dumps(_consult(**inputs), ensure_ascii=False, indent=2))
-        except ValidationError:
+            if command == "consult":
+                print(json.dumps(_consult(**inputs), ensure_ascii=False, indent=2))
+            else:
+                from core.html_report import render_session
+                print(render_session(**inputs))
+        except (ValidationError, json.JSONDecodeError, UnicodeDecodeError):
             parser.error("会诊 JSON 未通过结构校验")
         except (OSError, RuntimeError, ValueError) as exc:
             parser.error(str(exc))
-        return
-    if command == "render-html":
-        from core.html_report import render_session
-        print(render_session(**inputs))
         return
     output = inputs.pop("out")
     engine = EngineRegistry().get(inputs.pop("system"))
     try:
         packet = engine.compute(**inputs)
+        write_chart_files(packet.chart_data, packet.chart_md, json_path=output / "chart.json",
+                          md_path=output / "chart.md", cross=packet.system == "cross")
     except (ValueError, ZoneInfoNotFoundError, RuntimeError) as exc:
         parser.error(str(exc))
-    output.mkdir(parents=True, exist_ok=True)
-    for name in (("chart", "cross_chart") if packet.system == "cross" else ("chart",)):
-        (output / f"{name}.json").write_text(
-            json.dumps(packet.chart_data, ensure_ascii=False, indent=2), encoding="utf-8")
-        (output / f"{name}.md").write_text(packet.chart_md, encoding="utf-8")
     print(f"{packet.system} 排盘完成，已生成 chart.json 和 chart.md")
 
 

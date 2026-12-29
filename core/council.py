@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import jsonschema
 
 from core.protocol import ChartPacket, DivinationEngine
+from core.session_files import COUNCIL_FILES
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[1] / "schemas"
 SAFETY = (
@@ -179,11 +180,17 @@ class Council:
         self.session.mkdir(parents=True, exist_ok=True)
         self.packet = packet
 
+    @staticmethod
+    def _read_result(path: Path) -> dict:
+        if path.with_suffix(".error.json").exists():
+            raise RuntimeError(f"{path.name} 上次调用失败，请成功重试后再使用结果")
+        return json.loads(path.read_text(encoding="utf-8"))
+
     def _diagnosis(self, primary: bool) -> dict:
         path = self.session / ("gemini_round1.json" if primary else "codex_round1.json")
         if not path.is_file():
             raise RuntimeError(f"防偷看门禁：请先完成独立初诊并写入 {path.name}")
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = self._read_result(path)
         self._check(data, primary)
         return data
 
@@ -202,10 +209,7 @@ class Council:
     def read_results(self) -> dict:
         """Read a single session without bypassing the blind gate or trusting cached comparisons."""
         results = {}
-        if any((self.session / name).exists() for name in (
-            "gemini_round1.json", "codex_round1.json", "comparison.json",
-            "codex_round2.json", "gemini_round2.json",
-        )):
+        if any((self.session / name).exists() for name in COUNCIL_FILES):
             primary = self._diagnosis(True)
             peer = self._diagnosis(False)
             results.update(gemini_round1=primary, codex_round1=peer,
@@ -213,11 +217,11 @@ class Council:
             for name in ("gemini_round2", "codex_round2"):
                 path = self.session / f"{name}.json"
                 if path.is_file():
-                    data = json.loads(path.read_text(encoding="utf-8"))
+                    data = self._read_result(path)
                     jsonschema.validate(data, self.engine.get_round2_schema())
                     results[name] = data
         elif (self.session / "codex_fast.json").is_file():
-            data = json.loads((self.session / "codex_fast.json").read_text(encoding="utf-8"))
+            data = self._read_result(self.session / "codex_fast.json")
             self._check(data, primary=False)
             results["codex_fast"] = data
         return results

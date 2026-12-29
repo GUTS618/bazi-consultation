@@ -86,3 +86,23 @@ def test_consensus_only_runs_one_round(council, tmp_path, monkeypatch):
     assert result["round2"] is None
     assert result["comparison"]["needs_round2"] is False
     assert calls == ["codex_round1.json"]
+
+
+@pytest.mark.parametrize("name", ["codex_fast", "codex_round1"])
+def test_failed_retry_never_publishes_previous_result(council, tmp_path, name, monkeypatch):
+    write(tmp_path / f"{name}.json", _sample_diag("codex", ["水"], "小吉"))
+    if name == "codex_round1":
+        write(tmp_path / "gemini_round1.json", _sample_diag("gemini", ["火"], "小吉"))
+
+    def fail(**options):
+        raise RuntimeError("模拟中断")
+
+    monkeypatch.setattr("core.council.run_codex_with_schema", fail)
+    with pytest.raises(RuntimeError, match="中断"):
+        council.round1(mode="fast" if name == "codex_fast" else "council")
+    assert (tmp_path / f"{name}.json").exists()
+    with pytest.raises(RuntimeError, match="上次调用失败"):
+        council.read_results()
+    if name == "codex_round1":
+        with pytest.raises(RuntimeError, match="上次调用失败"):
+            council.compare()
