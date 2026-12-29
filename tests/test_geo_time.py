@@ -57,3 +57,10 @@ def test_global_chart_uses_absolute_solar_term_and_local_hour():
     assert after.chart_data["boundary_alternates"]["jieqi_boundary_note"]
     with pytest.raises(ValueError):
         engine.compute(solar="2024-02-04 03:45", zone="America/New_York")
+
+
+def test_shared_birth_parser():
+    from core.calendar_input import parse_birth
+    assert parse_birth(lunar="2023-02-20", leap=True) == (datetime(2023, 4, 10, 12), True)
+    with pytest.raises(ValueError):
+        parse_birth(solar="2000-01-01", lunar="2000-01-01")

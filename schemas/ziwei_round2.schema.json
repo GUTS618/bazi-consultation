@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "critique_of_peer",
+    "self_reflection_and_corrections",
+    "revised_evidence",
+    "final_position_summary"
+  ],
+  "properties": {
+    "critique_of_peer": {
+      "type": "string",
+      "description": "逐条质询宫位、星曜与四化"
+    },
+    "self_reflection_and_corrections": {
+      "type": "string",
+      "description": "自查时间层次与证据"
+    },
+    "revised_evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "修订后的事实依据"
+    },
+    "final_position_summary": {
+      "type": "string",
+      "description": "共识、分歧及可核实建议"
+    }
+  }
+}

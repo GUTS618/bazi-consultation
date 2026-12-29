@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from datetime import datetime, timedelta
 
 from lunar_python import Lunar, LunarYear, Solar  # noqa: E402
@@ -23,6 +22,7 @@ from scripts.bazi_relations import (  # noqa: E402
     scan_four_tombs,
     validate_ganzhi_pillar,
 )
+from core.calendar_input import _parse_datetime_str, _parse_lunar_parts, parse_birth
 from core.geo_time import birth_clock
 
 JIAZI_60 = [f"{STEMS[i % 10]}{BRANCHES[i % 12]}" for i in range(60)]
@@ -42,44 +42,6 @@ _SILING_TABLE: dict[str, list[tuple[int, str]]] = {
     "子": [(10, "壬"), (31, "癸")],
     "丑": [(9, "癸"), (12, "辛"), (31, "己")],
 }
-
-
-_LUNAR_DT_RE = re.compile(
-    r"^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$"
-)
-
-
-def _parse_datetime_str(text: str) -> tuple[datetime, bool]:
-    cleaned = text.strip().replace("T", " ")
-    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y/%m/%d %H:%M", "%Y-%m-%d", "%Y/%m/%d"):
-        try:
-            dt = datetime.strptime(cleaned, fmt)
-            if fmt in ("%Y-%m-%d", "%Y/%m/%d"):
-                return dt.replace(hour=12, minute=0), True
-            return dt, False
-        except ValueError:
-            continue
-    raise ValueError(
-        f"无法解析时间格式“{text}”，请使用如 '1995-08-16 14:35' 的格式。"
-    )
-
-
-def _parse_lunar_parts(text: str) -> tuple[int, int, int, int, int, int, bool]:
-    m = _LUNAR_DT_RE.match(text.strip())
-    if not m:
-        raise ValueError(
-            f"无法解析农历时间格式“{text}”，请使用如 '1995-07-21 14:35' 的格式。"
-        )
-    year, month, day = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    if not (1 <= month <= 12 and 1 <= day <= 30):
-        raise ValueError(f"农历月日超出范围（月 1-12，日 1-30）：{text}")
-    if m.group(4) is None:
-        return year, month, day, 12, 0, 0, True
-    hour, minute = int(m.group(4)), int(m.group(5))
-    second = int(m.group(6)) if m.group(6) is not None else 0
-    if not (0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59):
-        raise ValueError(f"时间时分秒超出范围：{text}")
-    return year, month, day, hour, minute, second, False
 
 
 def _year_ganzhi(solar_year: int) -> str:
@@ -263,34 +225,9 @@ def generate_bazi_dossier(
                 "pillars": [],
             }
     else:
-        if lunar is not None:
-            ly, lm, ld, lh, lmin, lsec, assumed_noon = _parse_lunar_parts(lunar)
-            leap_m = LunarYear.fromYear(ly).getLeapMonth()
-            if leap and leap_m != lm:
-                raise ValueError(
-                    f"农历 {ly} 年不存在闰 {lm} 月（当年闰月：{leap_m if leap_m else '无'}）。"
-                )
-            eff_month = -lm if leap else lm
-            try:
-                lunar_init = Lunar.fromYmdHms(ly, eff_month, ld, lh, lmin, lsec)
-            except Exception as exc:
-                raise ValueError(f"非法的农历日期时间“{lunar}”：{exc}") from exc
-            s_conv = lunar_init.getSolar()
-            raw_solar_dt = datetime(
-                s_conv.getYear(),
-                s_conv.getMonth(),
-                s_conv.getDay(),
-                s_conv.getHour(),
-                s_conv.getMinute(),
-                s_conv.getSecond(),
-            )
-            input_meta["mode"] = "lunar"
-            input_meta["raw_input"] = f"{lunar}{' (闰月)' if leap else ''}"
-        else:
-            assert solar is not None
-            raw_solar_dt, assumed_noon = _parse_datetime_str(solar)
-            input_meta["mode"] = "solar"
-            input_meta["raw_input"] = solar
+        raw_solar_dt, assumed_noon = parse_birth(solar=solar, lunar=lunar, leap=leap)
+        input_meta["mode"] = "lunar" if lunar else "solar"
+        input_meta["raw_input"] = (lunar or solar) + (" (闰月)" if lunar and leap else "")
 
         if assumed_noon:
             warnings.append(

@@ -11,7 +11,7 @@ def sync_skill_to_global(target_dir: Path = DEFAULT_TARGET) -> Path:
     target_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT_DIR / "SKILL.md", target_dir / "SKILL.md")
 
-    for subdir in ("scripts", "schemas", "references", "core", "engines"):
+    for subdir in ("scripts", "schemas", "references", "core", "engines", "interfaces"):
         src_sub = ROOT_DIR / subdir
         dst_sub = target_dir / subdir
         if dst_sub.exists():

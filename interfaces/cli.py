@@ -1,0 +1,63 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["lunar-python>=1.4.0", "tzdata>=2025.2"]
+# ///
+"""Unified deterministic chart entry point."""
+import argparse
+import json
+from pathlib import Path
+import sys
+from zoneinfo import ZoneInfoNotFoundError
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core.protocol import EngineRegistry
+
+
+def _birth(parser, system):
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--solar")
+    source.add_argument("--lunar")
+    if system == "bazi":
+        source.add_argument("--pillars")
+        parser.add_argument("--sect", type=int, choices=(1, 2), default=2)
+        parser.add_argument("--start-age", type=int)
+    parser.add_argument("--leap", action="store_true")
+    parser.add_argument("--gender", required=system == "ziwei", choices=("male", "female"))
+    parser.add_argument("--city")
+    parser.add_argument("--latitude", type=float)
+    parser.add_argument("--longitude", type=float)
+    parser.add_argument("--zone")
+    parser.add_argument("--fold", type=int, choices=(0, 1))
+    parser.add_argument("--target-year", type=int)
+
+
+def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="多术数确定性排盘")
+    commands = parser.add_subparsers(required=True)
+    charts = commands.add_parser("chart").add_subparsers(dest="system", required=True)
+    for system in ("bazi", "ziwei"):
+        chart = charts.add_parser(system)
+        chart.add_argument("--out", type=Path, required=True)
+        chart.add_argument("--question")
+        _birth(chart, system)
+    inputs = vars(parser.parse_args(argv))
+    output = inputs.pop("out")
+    engine = EngineRegistry().get(inputs.pop("system"))
+    try:
+        packet = engine.compute(**inputs)
+    except (ValueError, ZoneInfoNotFoundError, RuntimeError) as exc:
+        parser.error(str(exc))
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "chart.json").write_text(json.dumps(packet.chart_data, ensure_ascii=False, indent=2),
+                                       encoding="utf-8")
+    (output / "chart.md").write_text(packet.chart_md, encoding="utf-8")
+    print(f"{packet.system} 排盘完成，已生成 chart.json 和 chart.md")
+
+
+if __name__ == "__main__":
+    main()

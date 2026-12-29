@@ -14,7 +14,7 @@ STATUS: IN PROGRESS
 - [x] 1.5 全量测试、旧 CLI 和注册表 bazi 实排验证。
 
 ## Phase 2 东方双核心
-- [ ] 2.1 engines/ziwei 参考 MIT iztro，纯 Python 公农历真太阳时、十二宫、十四主星、六吉六煞、禄存天马红鸾天喜、生年与宫干飞星禄权科忌、三方四正夹宫、十年大限流年。references/ziwei_framework.md 三合飞星合参、双轮严格 Schema、至少十组标准黄金盘全部匹配。
+- [x] 2.1 engines/ziwei 参考 MIT iztro，纯 Python 公农历真太阳时、十二宫、十四主星、六吉六煞、禄存天马红鸾天喜、生年与宫干飞星禄权科忌、三方四正夹宫、十年大限流年。references/ziwei_framework.md 三合飞星合参、双轮严格 Schema、至少十组标准黄金盘全部匹配。
 - [ ] 2.2 engines/liuyao 铜钱、时间、报数、指定卦，本变互、京房纳甲、世应六亲六神、月建日辰旺衰旬空伏神、进退神、动爻生克冲合与三合局。references/liuyao_framework.md 增删卜易及卜筮正宗、双轮严格 Schema。
 - [ ] 2.3 全量测试与两类真实 CLI 各生成 chart.json、chart.md，中文完整、递归校验通过。
 
@@ -55,3 +55,7 @@ STATUS: IN PROGRESS
 
 ### Phase 1 全球时区接入
 - 先新增纽约立春交界测试，确认旧接口不支持 zone，再完成八字插件与两条 CLI 接入。uv run pytest -v 43 通过。临时目录 d，参数 args=(--solar '2024-02-04 03:45' --latitude 40.71 --longitude -74 --zone America/New_York --target-year 2026)，执行 `uv run scripts/bazi_engine.py "${args[@]}" --out "$d/a.json" --md "$d/a.md"` 和 `uv run scripts/codex_consult.py init "${args[@]}" --session "$d/run"` 均成功。cmp 核对两份 JSON 和 Markdown 逐字节一致。UTC 08:45，真太阳时 03:34:52，交节后 17.9 分钟。未引入新包，未记录个人数据。自动坐标查区许可限制仍在，模型网络复查仍为 HTTP CONNECT 403。
+
+### Phase 2.1 紫微
+- RED：注册表无 ziwei，公农历共用解析与 interfaces.cli 不存在。GREEN：uv run pytest -v 74 项通过。独立 iztro 2.7.1（MIT，临时环境生成，不加入运行依赖）参考盘 26/26 匹配，覆盖五局、十二时辰、男女、闰月前后半月。逐宫比对宫名干支、大限、主辅星、红鸾天喜和生年四化；宫干飞星另测落宫一致性。详见 tests/fixtures/README.md。
+- 实测 `uv run python -m interfaces.cli chart ziwei --solar "2000-01-01 12:00" --gender male --city 北京 --target-year 2026 --out "$d/ziwei"` 退出 0。JSON 和 Markdown 命身同午、土五局、十四主星、十二宫四十八条宫干飞化，中文无乱码。两份 Schema 递归通过，未加入外部依赖。接口为后续验收预先提供 chart 子命令。
