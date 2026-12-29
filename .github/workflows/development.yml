@@ -1,7 +1,5 @@
 name: Multi-divination development
 on:
-  schedule:
-    - cron: '0 */3 * * *'
   workflow_dispatch:
 
 concurrency:
