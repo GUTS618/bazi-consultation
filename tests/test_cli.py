@@ -54,3 +54,16 @@ def test_cross_and_render_cli(tmp_path):
         assert (tmp_path / f"cross_chart.{suffix}").read_bytes() == (tmp_path / f"chart.{suffix}").read_bytes()
     subprocess.run(cmd + ["render-html", "cross", "--session", str(tmp_path)], check=True, encoding="utf-8")
     assert "三盘" in (tmp_path / "report.html").read_text(encoding="utf-8")
+
+
+def test_consult_compare_without_network(tmp_path):
+    from test_codex_consult import _sample_diag
+    cmd = [sys.executable, "-m", "interfaces.cli"]
+    subprocess.run(cmd + ["chart", "bazi", "--solar", "2000-01-01 12:00", "--out", str(tmp_path)],
+                   check=True, encoding="utf-8")
+    for role, element in (("codex","火"), ("gemini","水")):
+        (tmp_path / f"{role}_round1.json").write_text(json.dumps(_sample_diag(role,[element],"小吉")),
+                                                      encoding="utf-8")
+    result = subprocess.run(cmd + ["consult", "bazi", "--session", str(tmp_path), "--stage", "compare"],
+                            capture_output=True, check=True, encoding="utf-8")
+    assert json.loads(result.stdout)["needs_round2"]

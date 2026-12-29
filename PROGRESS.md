@@ -29,11 +29,11 @@ STATUS: IN PROGRESS
 - [x] 4.3 全量测试与六类真实 HTML 验证结构、SVG 渲染、无 CDN、无乱码。
 
 ## Phase 5 一核多端
-- [ ] 5.1 interfaces/cli.py 统一 chart、consult、cross、render-html 覆盖五术与共振。
-- [ ] 5.2 interfaces/mcp_server.py 官方 mcp FastMCP 仅提供排盘起卦抽牌、跨盘汇总、报告渲染。
-- [ ] 5.3 interfaces/web_api.py FastAPI REST 与 SSE 会诊进度，fast/council、输入校验及安全护栏。
-- [ ] 5.4 SKILL.md 总路由、README.md 与 scripts/install_skill.py 全量同步 core、engines、interfaces、scripts、schemas、references 和技能文件。
-- [ ] 5.5 全量测试、TestClient 全 API 和 SSE、真实 MCP 工具列表调用、临时安装并从外部目录 uv run 独立执行。
+- [x] 5.1 interfaces/cli.py 统一 chart、consult、cross、render-html 覆盖五术与共振。
+- [x] 5.2 interfaces/mcp_server.py 官方 mcp FastMCP 仅提供排盘起卦抽牌、跨盘汇总、报告渲染。
+- [x] 5.3 interfaces/web_api.py FastAPI REST 与 SSE 会诊进度，fast/council、输入校验及安全护栏。
+- [x] 5.4 SKILL.md 总路由、README.md 与 scripts/install_skill.py 全量同步 core、engines、interfaces、scripts、schemas、references 和技能文件。
+- [x] 5.5 全量测试、TestClient 全 API 和 SSE、真实 MCP 工具列表调用、临时安装并从外部目录 uv run 独立执行。
 
 ## Phase 6 全链路发布门禁
 - [ ] 6.1 uv run pytest -v 零失败零错误。
@@ -80,3 +80,9 @@ STATUS: IN PROGRESS
   - `"${cli[@]}" chart tarot --spread celtic --seed 42 --out "$d/tarot"`。
   - `"${cli[@]}" cross "${birth[@]}" --gender male --out "$d/cross"`。三盘出生时刻 04:00 UTC，2026 丙午、甲戌大运、戊辰大限。cmp 核对两套文件名内容一致。
   - k 遍历六场景：`"${cli[@]}" render-html "$k" --session "$d/$k"`。实测断网 Chromium，受管理浏览器禁止 file:// 导航，改用 Playwright set_content 直接加载每份生成文件原文。1280 与 375 像素共 12 次验证均通过，无外部请求、脚本报错、横向溢出或乱码，宫位切换、星体高亮、回车恢复、六爻 SVG、勾选均正常。无新增依赖，样例未入库。
+
+### Phase 5 统一入口、宿主服务与安装
+- RED：新增命令、外部安装、服务导入及链接和 HTML 转义测试先失败。GREEN：`uv run pytest -v` 113 通过。CLI 支持 chart、consult、cross、render-html，保留旧脚本。会诊双盲认证仅检验独立文件、角色、Schema 及非空，不能证明模型身份。临时安装测试未改动实际全局技能目录。
+- 真实宿主集成：从仓库根按 README 导出 PYTHONPATH 与 PYTHONIOENCODING，执行 `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest checks -q`，4 通过。官方 MCP 客户端通过 stdio 真实启动服务，列出 7 个工具，逐一调用 6 类排盘并各自生成 HTML。FastAPI TestClient 验证 /health、六类 /chart、输入拦截、一次性凭证及 /consult。实际无 Codex 可执行文件的 SSE 路径返回 round1 → error，双轮成功事件顺序借助测试响应验证，不计真实模型通过。Starlette 对宿主 httpx 发出弃用提示。
+- MCP 1.29.0、FastAPI 0.141.1 和 Uvicorn 0.52.1 均为已有宿主提供的可选接口。未加入项目依赖或重新分发服务环境，另装完整 HTTP 栈会引入 MPL-2.0 的 certifi，默认锁定环境仅运行核心与 CLI。服务适配器使用方法及限制见 README。
+- 实测 `uv run scripts/install_skill.py --target "$tmp/skill"` 后进入临时目录执行 `uv run skill/interfaces/cli.py cross --solar "2000-01-01 12:00" --latitude 39.9 --longitude 116.4 --zone Asia/Shanghai --gender male --target-year 2026 --out cross`、`uv run skill/interfaces/cli.py render-html cross --session cross`，均为 0，产出三盘文件及离线 HTML。再用独立八字旧脚本与旧会诊 init 同输入比对 JSON，cmp 一致。

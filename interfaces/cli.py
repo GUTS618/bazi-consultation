@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfoNotFoundError
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from core.protocol import EngineRegistry
+from core.protocol import ChartPacket, EngineRegistry
 
 
 def _birth(parser, system):
@@ -44,12 +44,46 @@ def _sky(chart):
     chart.add_argument("--transit-at", help="含 UTC 偏移的行运时刻，默认当前")
 
 
+def _consult(system, session, mode, stage, timeout, force_round2, codex_bin):
+    from core.council import Council
+    if mode == "fast" and (stage in ("compare", "round2") or force_round2):
+        raise ValueError("快速模式不支持双模型比较或二轮复核")
+    if timeout <= 0:
+        raise ValueError("超时秒数须为正数")
+    engine = EngineRegistry().get(system)
+    data = json.loads((session / "chart.json").read_text(encoding="utf-8"))
+    expected = {"bazi": "pillars", "ziwei": "palaces", "astrology": "points",
+                "tarot": "cards", "liuyao": "lines", "cross": "charts"}
+    if expected[system] not in data:
+        raise ValueError("所选系统与排盘文件不符")
+    packet = ChartPacket(system, data["input"], data["warnings"], data,
+                         (session / "chart.md").read_text(encoding="utf-8"))
+    council = Council(engine, session, packet)
+    options = dict(timeout=timeout, codex_bin=codex_bin)
+    if stage == "compare":
+        return council.compare(force_round2)
+    if stage == "round1":
+        return council.round1(mode=mode, **options)
+    if stage == "round2":
+        return council.round2(force_round2, **options)
+    return council.run(mode, force_round2, **options)
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="多术数确定性排盘")
     commands = parser.add_subparsers(dest="command", required=True)
+    systems = ("bazi", "ziwei", "liuyao", "astrology", "tarot", "cross")
+    consult = commands.add_parser("consult")
+    consult.add_argument("system", choices=systems)
+    consult.add_argument("--mode", choices=("fast", "council"), default="council")
+    consult.add_argument("--stage", choices=("run", "round1", "compare", "round2"), default="run")
+    consult.add_argument("--session", type=Path, required=True)
+    consult.add_argument("--force-round2", action="store_true")
+    consult.add_argument("--timeout", type=int, default=180)
+    consult.add_argument("--codex-bin")
     cross = commands.add_parser("cross")
     _sky(cross)
     cross.add_argument("--gender", required=True, choices=("male", "female"))
@@ -81,7 +115,17 @@ def main(argv=None):
         else:
             _birth(chart, system)
     inputs = vars(parser.parse_args(argv))
-    if inputs.pop("command") == "render-html":
+    command = inputs.pop("command")
+    if command == "consult":
+        from jsonschema import ValidationError
+        try:
+            print(json.dumps(_consult(**inputs), ensure_ascii=False, indent=2))
+        except ValidationError:
+            parser.error("会诊 JSON 未通过结构校验")
+        except (OSError, RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+        return
+    if command == "render-html":
         from core.html_report import render_session
         print(render_session(**inputs))
         return

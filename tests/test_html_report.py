@@ -67,3 +67,9 @@ def test_render_session_enforces_blind_gate(tmp_path):
     assert "早年学业顺遂" in path.read_text(encoding="utf-8")
     path = render_session("bazi", tmp_path)
     assert "早年学业顺遂" not in path.read_text(encoding="utf-8")
+
+
+def test_escape_external_chart_fields():
+    chart = EngineRegistry().get("liuyao").compute(at="2000-01-01 12:00", lines="777777").chart_data
+    chart["lines"][0]["position"] = "<img src=x>"
+    assert "<img" not in render_html("liuyao", chart)

@@ -1,14 +1,23 @@
-# Bazi Consultation — 八字多维确定性排盘与双模型交叉会诊系统
+# Bazi Consultation · 多术数排盘与交叉会诊
 
-> **把八字当作多维耦合系统来推演，拒绝排盘幻觉与单维片面断命。**
+Python 3.12+。可离线生成八字、紫微、六爻与梅花、西方占星、韦特塔罗和三盘合参的 JSON、Markdown 及交互 HTML。需要模型解释时再启用 Codex 快速通道或主模型与 Codex 的双盲会诊。模型服务需单独授权和网络连接。
 
-本项目是一套本地可运行的 **中国传统四柱八字确定性排盘引擎（Python CLI）** + **双模型（主 AI Agent + OpenAI `codex-cli`）真双盲初诊与分歧交叉挑刺 Agent Skill**。
+## 快速开始
 
-它先通过确定性天文历法与规则脚本把历法干支、真太阳时、十二长生双轨、四墓库开闭、神煞空亡以及原局/大运/流年三层刑害克破冲合矩阵 100% 精确算死；再让两个异构大模型在严格防偷看机制下独立推演、自动比对分歧并开展第二轮交叉质询，最终汇总输出结构化的《八字多维双模型交叉会诊书》。
+```bash
+uv sync --locked
+uv run python -m interfaces.cli chart bazi --solar "2000-01-01 12:00" --city 北京 --gender male --out sessions/example
+uv run python -m interfaces.cli render-html bazi --session sessions/example
+uv run pytest -v
+```
 
----
+打开 sessions/example/report.html。每份排盘用独立目录。会话包含敏感信息，不应提交。目录内的 chart.json 是计算结果，chart.md 是可读版本。只有随机抽牌或铜钱起卦才需要随机源；固定 seed 仅用于塔罗复现。任何排盘均不构成医疗、投资或心理危机处置建议。
 
-## 核心特性
+- [统一排盘示例](#多术数排盘-cli) · [占星与塔罗](#占星与塔罗) · [三盘与离线报告](#三盘对齐与离线报告)
+- [统一会诊命令](#统一会诊命令) · [MCP 与 Web 服务](#mcp-与-web-服务) · [验收记录](PROGRESS.md)
+- [技能入口与运行规范](SKILL.md)
+
+## 八字兼容入口
 
 ### 1. 零幻觉确定性排盘引擎（`scripts/bazi_engine.py`）
 - **三种生辰输入**：支持 `--solar` 公历、`--lunar` 农历（完整支持闰月与农历二月廿九/三十日期）以及 `--pillars` 直接输入四柱干支（内置六十甲子阴阳合法性校验）。
@@ -38,26 +47,12 @@
 
 ## 目录结构
 
-```text
-bazi-consultation/
-├── SKILL.md                          # Agent Skill 主入口（四步会诊 SOP 与报告模板）
-├── pyproject.toml                    # Python 3.12+ 依赖与 pytest 配置
-├── scripts/
-│   ├── solar_time.py                 # 中国城市经度表、均时差真太阳时与临界预警
-│   ├── bazi_relations.py             # 十二长生双轨、四墓库、三层刑冲破害合、30+神煞
-│   ├── bazi_engine.py                # 确定性排盘主引擎 CLI（PEP 723 独立可运行）
-│   ├── codex_consult.py              # Codex 非交互调度器（init/round1/compare/round2）
-│   └── install_skill.py              # 一键同步安装至 ~/.agents/skills/bazi-consultation/
-├── schemas/
-│   ├── round1_diagnosis.schema.json  # 首轮双盲初诊严格 JSON Schema
-│   └── round2_critique.schema.json   # 二轮交叉质询严格 JSON Schema
-├── references/
-│   ├── classical_framework.md        # 子平、滴天髓、神峰通考、三命通会合参纲要
-│   └── tomb_longevity_shensha.md     # 四墓库、十二长生双轨与神煞喜忌实务手册
-└── tests/                            # 27 项自动化单元测试与集成测试
-```
-
----
+- core/ 包含插件协议、时空转换、会诊、三盘合参及 HTML 渲染。
+- engines/ 包含 bazi、ziwei、liuyao、astrology、tarot 五个插件。
+- interfaces/ 提供 cli.py、mcp_server.py 和 web_api.py。
+- scripts/ 保留八字兼容命令、安装程序与进度检查。
+- schemas/ 与 references/ 分别存放两轮严格 JSON Schema 和各体系解读规范。
+- tests/ 为核心测试，checks/ 为需要独立宿主环境的集成测试。
 
 ## 环境要求与快速开始
 
@@ -130,7 +125,7 @@ uv run pytest -v
 
 ## 免责声明
 
-本项目为中国传统命理典籍与天文历法排盘的工程化研究与文化交流工具，所有推演与分析均属传统术数取象参考，不构成医疗、法律或投资决策建议。
+本项目为传统术数、天文历法及牌阵的工程化研究与文化交流工具，所有推演与分析均属传统术数取象参考，不构成医疗、法律或投资决策建议。
 
 ## License
 
@@ -186,3 +181,41 @@ uv run python -m interfaces.cli render-html cross --session sessions/cross
 三盘并行计算使用同一出生地钟表时间，交叉核对 UTC。目标年默认用当地 7 月 1 日中午作为行运快照，亦可用带偏移的 `--transit-at` 指定当年时刻。流年换年口径参见[三盘合参](references/cross_framework.md)。输出 cross_chart.json、cross_chart.md 和同内容的 chart.json、chart.md。
 
 将 render-html 后的 cross 替换为 bazi、ziwei、liuyao、astrology 或 tarot，并传相应目录，可生成单文件 report.html。默认不含会诊记录；加 `--include-consult` 读取本次会诊及验盘锚点，双模型记录须先通过两份初诊的角色和内容校验。报告不加载外部资源，勾选状态不上传或持久保存。分享前检查问题与个人资料。
+
+## 统一会诊命令
+
+系统名取 bazi、ziwei、liuyao、astrology、tarot 或 cross。先完成排盘并审查要发送的内容。以下为两种独立使用方式，每次会诊用新目录。
+
+```bash
+uv run python -m interfaces.cli consult bazi --mode fast --session sessions/example
+uv run python -m interfaces.cli consult cross --mode council --session sessions/cross
+```
+
+快速模式生成 codex_fast.json。深度模式要求主模型先独立生成符合对应首轮 Schema、model_role 为 gemini 的 gemini_round1.json；角色字段只做格式和角色校验，不能证明模型身份。默认自动执行初诊、比较和有分歧时的二轮。可用 --stage round1、compare、round2 分步执行，或用 --force-round2 强制复核。主模型应按 [SKILL.md](SKILL.md) 另行完成自身的二轮回应。失败时不要把测试记录当作真实模型结果。
+
+## MCP 与 Web 服务
+
+这两个适配器使用宿主已有的 Python 包。核心 uv.lock 不安装服务栈。验证组合为 Python 3.12、官方 mcp 1.29.0、FastAPI 0.141.1、Uvicorn 0.52.1、Starlette 1.6.0 与 httpx 0.28.1。宿主的 HTTP 客户端依赖链含 MPL-2.0 的 certifi，未将其加入项目，部署前请独立审核宿主环境。不要将下列命令直接用于不受信任的公共网络。
+
+在已配置上述包且与项目 Python 版本相同的宿主中，从仓库根目录运行。示例为 Bash，PYTHONPATH 仅在当前终端生效。
+
+```bash
+uv sync --locked
+export PYTHONPATH="$PWD:$(uv run python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+export PYTHONIOENCODING=utf-8
+python3 -m pytest checks -v
+python3 -m interfaces.mcp_server
+```
+
+MCP 客户端用 stdio 启动上面的最后一条命令，传入相同环境。工具 bazi、ziwei、liuyao、astrology、tarot、cross 返回结构化事实。render_html 接受 system 和原样 chart 对象，返回离线 HTML 字符串。工具不启动模型，不接受本机文件路径。
+
+Web 服务在另一终端使用相同环境运行 `python3 -m uvicorn interfaces.web_api:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log`。仅限单用户、本机、单进程。若共享使用，须自行配置访问控制、加密传输与限流。
+
+- GET /health 返回服务状态。
+- POST /chart/{system} 接受 JSON，字段使用 CLI 参数名中的下划线形式，例如 target_year。默认不留会话。加 ?prepare=true 可取得一次性 ticket，供会诊复用同一张盘，避免重复抽牌。服务内存最多暂存 64 份，十分钟后凭证失效，在后续访问时清理。
+- POST /consult 接受 ticket 和 mode，fast 仅调用 Codex，council 还须提供主模型独立初诊对象 primary，可选 force_round2。先核对授权，此接口向外部模型发送排盘。SSE 依次发送 round1、按需 compare 和 round2，最终以 done 或 error 结束。HTTP 200 只表示流已建立，必须检查最终事件。
+
+```bash
+curl -sS -H 'Content-Type: application/json' -d '{"spread":"triangle"}' 'http://127.0.0.1:8000/chart/tarot?prepare=true'
+curl -N -H 'Content-Type: application/json' -d '{"ticket":"替换为上一步的一次性凭证","mode":"fast"}' http://127.0.0.1:8000/consult
+```

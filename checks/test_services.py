@@ -1,0 +1,99 @@
+"""Integration suite for a host with the official MCP SDK, FastAPI and httpx."""
+import asyncio
+import json
+import sys
+
+import pytest
+from fastapi.testclient import TestClient
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from interfaces.web_api import app
+
+BASE = dict(solar="2000-01-01 12:00", latitude=39.9, longitude=116.4,
+            zone="Asia/Shanghai", target_year=2026)
+CASES = {
+    "bazi": (dict(**BASE, gender="male"), "pillars"),
+    "ziwei": (dict(**BASE, gender="female"), "palaces"),
+    "astrology": (BASE, "points"),
+    "tarot": ({"spread":"choice", "seed":1}, "cards"),
+    "liuyao": ({"at":"2000-01-01 12:00", "lines":"977777"}, "lines"),
+    "cross": (dict(**BASE, gender="male"), "charts"),
+}
+
+
+def test_mcp_stdio():
+    async def run():
+        import os
+        server = StdioServerParameters(command=sys.executable, args=["-m", "interfaces.mcp_server"],
+                                      env={"PYTHONPATH": os.environ.get("PYTHONPATH", ""),
+                                           "PYTHONIOENCODING":"utf-8"})
+        async with stdio_client(server) as (reader, writer):
+            async with ClientSession(reader, writer) as client:
+                await client.initialize()
+                tools = (await client.list_tools()).tools
+                assert {t.name for t in tools} == set(CASES) | {"render_html"}
+                for name, (inputs, key) in CASES.items():
+                    response = await client.call_tool(name, inputs)
+                    assert not response.isError, response.content[0].text
+                    data = response.structuredContent
+                    assert key in data
+                    html = await client.call_tool("render_html", {"system":name, "chart":data})
+                    assert not html.isError and "<!doctype html>" in html.content[0].text
+    asyncio.run(run())
+
+
+def test_web_all_charts():
+    with TestClient(app) as client:
+        assert client.get("/health").json() == {"status":"ok"}
+        for system, (inputs, key) in CASES.items():
+            r = client.post(f"/chart/{system}", json=inputs)
+            assert r.status_code == 200, r.text[:150]
+            assert key in r.json()["chart_data"]
+            assert r.json()["ticket"] is None
+            assert "no-store" in r.headers["cache-control"]
+        for system, inputs in [("unknown", {}), ("tarot", {"spread":"x"}),
+                               ("bazi", {"solar":"bad"}), ("liuyao", {"lines":"bad"}),
+                               ("astrology", {"zone":"UTC"}), ("cross", BASE),
+                               ("tarot", {"codex_bin":"private data"})]:
+            r = client.post(f"/chart/{system}", json=inputs)
+            assert r.status_code in (404, 422)
+            assert "private data" not in r.text
+
+
+def ticket(client):
+    return client.post("/chart/tarot?prepare=true", json={"spread":"triangle"}).json()["ticket"]
+
+
+def test_sse_gate_and_failure(monkeypatch):
+    from core.council import Council
+    with TestClient(app) as client:
+        token = ticket(client)
+        for params in ({}, {"primary":{"model_role":"codex"}}):
+            r = client.post("/consult", json=dict(ticket=token, mode="council", **params))
+            assert r.status_code == 422
+        monkeypatch.setenv("PATH", "")
+        r = client.post("/consult", json=dict(ticket=token, mode="fast"))
+        assert r.status_code == 200 and "text/event-stream" in r.headers["content-type"]
+        assert "event: round1" in r.text and "event: error" in r.text
+        assert "event: done" not in r.text and token not in r.text
+        assert client.post("/consult", json=dict(ticket=token, mode="fast")).status_code == 404
+
+
+def test_council_sse_protocol(monkeypatch):
+    from core.council import Council
+    primary = dict(model_role="gemini", focus_position="现在", focus_element="火",
+                   focus_arcana="大阿卡纳", position_evidence=["示例"], resonance="示例",
+                   alternative="另一看法", verification_anchors=["核实"], overall_summary="示例")
+    def invoke(self, prompt, schema, name, **options):
+        peer = dict(primary, model_role="codex", focus_element="水")
+        data = peer if name=="codex_round1.json" else dict(critique_of_peer="复核",
+            self_reflection_and_corrections="更正", revised_evidence=["证据"], final_position_summary="总结")
+        (self.session / name).write_text(json.dumps(data), encoding="utf-8")
+        return data
+    monkeypatch.setattr(Council,"_invoke",invoke)
+    with TestClient(app) as client:
+        r=client.post("/consult",json=dict(ticket=ticket(client),mode="council",primary=primary))
+        assert [s for s in r.text.splitlines() if s.startswith("event:")] == [
+            "event: round1","event: compare","event: round2","event: done"]
+        assert "总结" in r.text

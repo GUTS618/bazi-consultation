@@ -188,12 +188,16 @@ class Council:
         return data
 
     def _check(self, data: dict, primary: bool) -> None:
-        jsonschema.validate(data, self.engine.get_round1_schema())
+        self.validate_diagnosis(self.engine, data, self.primary_role if primary else "codex")
+
+    @staticmethod
+    def validate_diagnosis(engine: DivinationEngine, data: dict, expected_role: str) -> None:
+        jsonschema.validate(data, engine.get_round1_schema())
         role = data["model_role"].strip().casefold()
-        if role != (self.primary_role if primary else "codex"):
+        if role != expected_role:
             raise RuntimeError("model_role 与初诊身份不符")
         _require_content(data)
-        self.engine.validate_round1(data)
+        engine.validate_round1(data)
 
     def read_results(self) -> dict:
         """Read a single session without bypassing the blind gate or trusting cached comparisons."""

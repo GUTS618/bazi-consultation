@@ -66,7 +66,7 @@ def _liuyao(data):
         key, title = ("changed", "变卦") if changed else ("original", "本卦")
         return (f'<div><small>{title}</small><h3>{_e(data[key]["name"])}</h3>'
                 f'<svg viewBox="0 0 200 170" role="img" aria-label="{title}">{"".join(rows)}</svg></div>')
-    rows = "".join(f'<tr><td>{r["position"]} {_e(r["role"])}</td><td>{_e(r["spirit"])}</td>'
+    rows = "".join(f'<tr><td>{_e(r["position"])} {_e(r["role"])}</td><td>{_e(r["spirit"])}</td>'
                    f'<td>{_e(r["relative"])}</td><td>{_e(r["pillar"])}</td>'
                    f'<td>{_e(r["changed_pillar"])}</td></tr>' for r in reversed(data["lines"]))
     return (f'<div class="pair">{figure(False)}{figure(True)}</div>'
