@@ -31,6 +31,7 @@
       </div>
     </form>
     <p id="status" role="status"></p>
+    <div id="zone-options" class="radios" aria-label="选择实际使用的时区"></div>
   </section>
   <section id="result" class="desk" hidden>
     <div class="bar"><h2>{{case}}排盘结果</h2><button id="download">↓ 下载离线报告</button></div>
@@ -48,6 +49,7 @@
         <label><input required type="checkbox" id="consent"> 我同意将排盘及问题发送给 Codex 会诊。凭证十分钟内有效，限用一次。</label>
         <button type="submit" class="primary">开始会诊</button>
       </form>
+      <button type="button" id="cancel" hidden>取消会诊</button>
       <progress max="4" value="0" hidden></progress>
       <p role="status" id="phase"></p>
       <pre id="response"></pre>

@@ -213,7 +213,9 @@ Web 服务在另一终端使用相同环境运行 `python3 -m uvicorn interfaces
 
 - GET /health 返回服务状态。
 - POST /chart/{system} 接受 JSON，字段使用 CLI 参数名中的下划线形式，例如 target_year。默认不留会话。加 ?prepare=true 可取得一次性 ticket，供会诊复用同一张盘，避免重复抽牌。服务内存最多暂存 64 份，十分钟后凭证失效，在后续访问时清理。
-- POST /consult 接受 ticket 和 mode，fast 仅调用 Codex，council 还须提供主模型独立初诊对象 primary，可选 force_round2。先核对授权，此接口向外部模型发送排盘。SSE 依次发送 round1、按需 compare 和 round2，最终以 done 或 error 结束。HTTP 200 只表示流已建立，必须检查最终事件。
+- POST /consult 接受 ticket 和 mode，fast 仅调用 Codex，council 还须提供主模型独立初诊对象 primary，可选 force_round2。先核对授权，此接口向外部模型发送排盘。SSE 依次发送 round1、按需 compare 和 round2，最终以 done 或 error 结束。HTTP 200 只表示流已建立，必须检查最终事件。网页可以中途取消，关闭连接时服务会终止本轮本机 CLI 进程树。已发给模型的内容不能撤回，凭证也不会恢复。
+
+Web 请求体上限为 96 KiB，超过时返回 413。遇到重叠时区时，422 响应包含 `zones` 候选名称，网页提供可点击选项。请选择原始记录采用的时区后重新排盘。重复钟表时刻用 fold 选择第一次或第二次。极圈内 Placidus 无解时请改用整宫制。
 
 ```bash
 curl -sS -H 'Content-Type: application/json' -d '{"spread":"triangle"}' 'http://127.0.0.1:8000/chart/tarot?prepare=true'

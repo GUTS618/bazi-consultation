@@ -122,3 +122,6 @@ header{padding:35px 0 49px}
  .sky{height:205px;background-size:100% 100%}
  .grid:has([name=city]) > label:last-child{grid-column:1/-1}
 }
+#zone-options{flex-wrap:wrap;gap:10px}
+#zone-options button,#cancel{color:var(--gold);border:1px solid var(--rim);padding:6px 14px;border-radius:5px}
+#cancel{margin-top:16px}

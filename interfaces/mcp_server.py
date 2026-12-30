@@ -4,20 +4,15 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP
 
 from core.html_report import render_html as render_report
-from core.geo_time import ZoneChoiceRequired
+from interfaces.chart_input import compute_chart
 from core.protocol import EngineRegistry
 
 mcp = FastMCP("multi-divination")
 registry = EngineRegistry()
 
 
-def _chart(system, args):
-    try:
-        return registry.get(system).compute(**args).chart_data
-    except ZoneChoiceRequired:
-        raise
-    except (ValueError, TypeError, KeyError, OverflowError, RuntimeError):
-        raise ValueError("请检查时间、地点和排盘参数") from None
+def _chart(system: str, args: dict[str, Any]) -> dict[str, Any]:
+    return compute_chart(registry.get(system), args).chart_data
 
 
 @mcp.tool()
@@ -35,20 +30,20 @@ def ziwei(gender: Literal["male", "female"], solar: str | None = None, lunar: st
           leap: bool = False, city: str | None = None, longitude: float | None = None,
           latitude: float | None = None, zone: str | None = None, fold: int | None = None,
           target_year: int | None = None) -> dict[str, Any]:
-    """紫微十二宫、生年与宫干四化、大限流年。"""
+    """紫微十二宫与四化。solar 或 lunar 二选一，闰月设 leap，重复时刻用 fold 区分。"""
     return _chart("ziwei", locals())
 
 
 @mcp.tool()
 def liuyao(at: str, method: Literal["coins", "time"] | None = None,
            lines: str | None = None, numbers: list[int] | None = None) -> dict[str, Any]:
-    """东八区起卦，method、六位爻值 lines（初至上）、报数 numbers 三选一。"""
+    """东八区起卦。选 method=coins 或 time、初爻到上爻六位 6/7/8/9 的 lines、两个或三个正整数 numbers 之一。"""
     return _chart("liuyao", locals())
 
 
 @mcp.tool()
 def tarot(spread: str = "triangle", seed: int | None = None) -> dict[str, Any]:
-    """韦特牌阵 triangle、choice、celtic、relationship；seed 只用于测试。"""
+    """韦特牌阵 triangle、choice、celtic、relationship。seed 仅用于复现，下载报告请复用本次结果。"""
     return _chart("tarot", locals())
 
 
@@ -56,7 +51,7 @@ def tarot(spread: str = "triangle", seed: int | None = None) -> dict[str, Any]:
 def astrology(solar: str, latitude: float, longitude: float, zone: str | None = None, fold: int | None = None,
               house_system: str = "whole", target_year: int | None = None,
               transit_at: str | None = None) -> dict[str, Any]:
-    """按当地出生时分与 IANA 时区计算本命、行运及太阳返照。"""
+    """使用当地出生时分和经纬度，时区可自动匹配。极圈内选 whole，transit_at 须带时区。"""
     return _chart("astrology", locals())
 
 
@@ -64,7 +59,7 @@ def astrology(solar: str, latitude: float, longitude: float, zone: str | None = 
 def cross(solar: str, latitude: float, longitude: float, gender: Literal["male", "female"],
           zone: str | None = None, fold: int | None = None, house_system: str = "whole", target_year: int | None = None,
           transit_at: str | None = None, sect: int = 2) -> dict[str, Any]:
-    """一次输入并行汇总八字、紫微和西方占星结构事实。"""
+    """同一公历生时与坐标并行排八字、紫微和占星。自定行运时刻需落在当地 target_year。"""
     return _chart("cross", locals())
 
 

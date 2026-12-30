@@ -1,4 +1,6 @@
 """Tropical, geocentric apparent positions. All angles in degrees unless indicated."""
+from threading import Lock
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from itertools import combinations, product
 from math import acos, asin, atan2, cos, degrees, radians, sin, tan
@@ -58,9 +60,16 @@ def _time(utc):
                            utc.second + utc.microsecond / 1e6)
 
 
+# astronomy-engine 2.1.19 publishes Pluto segments before finishing their
+# interpolation tables. Guard only that body, including across registry instances.
+_PLUTO_LOCK = Lock()
+
+
 def _positions(t):
-    positions = {name: astro.Ecliptic(astro.GeoVector(body, t, True)).elon
-                 for name, body in BODIES.items()}
+    positions = {}
+    for name, body in BODIES.items():
+        with _PLUTO_LOCK if body is astro.Body.Pluto else nullcontext():
+            positions[name] = astro.Ecliptic(astro.GeoVector(body, t, True)).elon
     # Meeus, Astronomical Algorithms, mean ascending node of lunar orbit.
     T = t.tt / 36525
     north = 125.0445479 - 1934.1362891*T + 0.0020754*T**2 + T**3/467441 - T**4/60616000

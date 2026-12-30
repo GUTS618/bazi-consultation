@@ -6,6 +6,8 @@ import shutil
 import signal
 import subprocess
 from pathlib import Path
+from threading import Event
+from time import monotonic
 from tempfile import TemporaryDirectory
 
 import jsonschema
@@ -112,8 +114,11 @@ def run_codex_with_schema(
     timeout: int = 180,
     codex_bin: str | None = None,
     workdir: Path | None = None,
+    cancelled: Event | None = None,
 ) -> dict:
     """Only publish a fresh, validated result. Never log the prompt or raw model output."""
+    if cancelled is not None and cancelled.is_set():
+        raise RuntimeError("已取消会诊")
     resolved_bin = resolve_codex_bin(codex_bin)
     output_path = output_path.absolute()
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,7 +141,20 @@ def run_codex_with_schema(
                 start_new_session=os.name != "nt",
             )
             try:
-                status = proc.wait(timeout=timeout)
+                deadline = monotonic() + timeout
+                while True:
+                    if cancelled is not None and cancelled.is_set():
+                        _kill_process_tree(proc.pid)
+                        proc.wait(timeout=5)
+                        _write(error_path, {"error": "cancelled"})
+                        raise RuntimeError("连接断开，已取消会诊")
+                    remaining = max(0, deadline - monotonic())
+                    try:
+                        status = proc.wait(timeout=remaining if cancelled is None else min(.15, remaining))
+                        break
+                    except subprocess.TimeoutExpired:
+                        if monotonic() >= deadline:
+                            raise
             except subprocess.TimeoutExpired as exc:
                 _kill_process_tree(proc.pid)
                 proc.wait(timeout=5)

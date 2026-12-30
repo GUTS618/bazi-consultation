@@ -16,6 +16,11 @@ BOUNDARY_NOTICE = (
 class ZoneChoiceRequired(ValueError):
     """User-facing message limited to public zone names from the index."""
 
+    def __init__(self, zones: list[str]):
+        self.zones = tuple(zones)
+        candidates = "、".join(zones) or "未匹配"
+        super().__init__(f"坐标无法唯一确定时区（{candidates}），请显式指定 IANA 时区")
+
 
 @dataclass(frozen=True)
 class GeoTime:
@@ -52,8 +57,7 @@ def resolve_time(wall: datetime, latitude: float, longitude: float, *,
     if automatic:
         zones = sorted(set(_finder().timezones_at(lat=latitude, lng=longitude)))
         if len(zones) != 1:
-            candidates = "、".join(zones) or "未匹配"
-            raise ZoneChoiceRequired(f"坐标无法唯一确定时区（{candidates}），请显式指定 IANA 时区")
+            raise ZoneChoiceRequired(zones)
         zone = zones[0]
     if not zone:
         raise ValueError("未匹配到时区，请指定 IANA zone")

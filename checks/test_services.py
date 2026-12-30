@@ -121,3 +121,52 @@ def test_pixel_home_and_download():
             doc=res.json()['report_html']
             assert 'data:image/png' in doc and 'data:image/svg' in doc
             assert 'report_html' not in client.post(f'/chart/{system}',json=inputs).json()
+
+
+def test_limit_requests_and_safe_feedback():
+    with TestClient(app) as client:
+        for payload in (b'{"question":"'+b'x'*130000+b'"}', iter([b'x'*70000,b'y'*70000])):
+            r = client.post("/chart/bazi",content=payload,headers={"Content-Type":"application/json"})
+            assert r.status_code==413 and r.headers['cache-control']=='no-store'
+        assert client.post("/chart/bazi",content=b'{bad json').status_code==422
+        polar = dict(BASE, latitude=70.0, longitude=20, house_system="placidus")
+        r=client.post("/chart/astrology",json=polar)
+        assert r.status_code==422 and "Placidus" in r.text
+        invalid=dict(BASE,zone="invalid/not-a-zone", question="private")
+        r=client.post("/chart/astrology",json=invalid)
+        assert "IANA" in r.text and "private" not in r.text
+        repeat = dict(BASE, latitude=40.71,longitude=-74,solar="2024-11-03 01:30")
+        r=client.post("/chart/astrology",json=repeat)
+        assert r.status_code==422 and "fold" in r.text
+        assert client.post("/chart/astrology",json=dict(repeat,fold=0)).status_code==200
+
+
+def test_one_winner_for_shared_ticket(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    monkeypatch.setenv("PATH","")
+    with TestClient(app) as client:
+        payload={"ticket":ticket(client),"mode":"fast"}
+        with ThreadPoolExecutor(6) as pool:
+            codes=list(pool.map(lambda _:client.post("/consult",json=payload).status_code, range(12)))
+        assert codes.count(200)==1 and codes.count(404)==11
+
+
+def test_mcp_hint_and_privacy():
+    from interfaces.mcp_server import astrology, liuyao, tarot
+    with pytest.raises(ValueError, match="Placidus") as exc:
+        astrology("2000-01-01 12:00",70.0,20,house_system="placidus")
+    assert "2000" not in str(exc.value)
+    assert "初爻" in liuyao.__doc__ and "6" in liuyao.__doc__
+    assert "celtic" in tarot.__doc__
+
+
+def test_overlap_suggests_zones_without_echoing_question():
+    with TestClient(app) as client:
+        overlap = dict(BASE, latitude=43.8, longitude=87.6, question="private sample")
+        response=client.post("/chart/astrology", json=overlap)
+        assert response.status_code == 422
+        assert set(response.json()["zones"]) == {"Asia/Shanghai","Asia/Urumqi"}
+        assert "private sample" not in response.text
+        for zone in response.json()["zones"]:
+            retry = client.post("/chart/astrology", json=dict(overlap, zone=zone))
+            assert retry.status_code == 200 and retry.json()["chart_data"]["input"]["zone"] == zone

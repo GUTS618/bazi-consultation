@@ -1,10 +1,11 @@
 """Local FastAPI adapter. One-use in-memory chart tickets keep stochastic charts stable."""
+import asyncio
 from collections import OrderedDict
 import json
 from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
-from threading import Lock
+from threading import Event, Lock
 from time import monotonic
 from typing import Literal
 
@@ -12,21 +13,61 @@ from fastapi import FastAPI, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 
-from core.html_report import render_html
-from core.pixel_assets import ROOT
-from interfaces.workshop import home
 import jsonschema
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.council import Council, SAFETY
-from core.geo_time import ZoneChoiceRequired
+from core.html_report import render_html
+from core.pixel_assets import ROOT
 from core.protocol import ChartPacket, EngineRegistry
+from interfaces.chart_input import ChartInputError, compute_chart
+from interfaces.workshop import home
 
 app = FastAPI(title="多术数排盘", docs_url=None, redoc_url=None)
 registry = EngineRegistry()
 _tickets: OrderedDict[str, tuple[float, ChartPacket]] = OrderedDict()
 _lock = Lock()
 NO_STORE = {"Cache-Control": "no-store"}
+
+
+class BodyLimit:
+    """Bound both Content-Length and chunked bodies before parsing JSON."""
+
+    LIMIT = 96 * 1024
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+        error = JSONResponse({"detail": "请求超过 96 KiB，请缩短输入。"},
+                             status_code=413, headers=NO_STORE)
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            if len(chunk) + len(body) > self.LIMIT:
+                return await error(scope, receive, send)
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
+
+        pending = True
+
+        async def replay():
+            nonlocal pending
+            if pending:
+                pending = False
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(BodyLimit)
 
 
 class Inputs(BaseModel):
@@ -100,11 +141,11 @@ def chart(system: str, inputs: Inputs, response: Response, prepare: bool = False
     except KeyError:
         raise HTTPException(404, "未知系统") from None
     try:
-        packet = engine.compute(**inputs.model_dump(exclude_unset=True, exclude_none=True))
-    except ZoneChoiceRequired as exc:
+        packet = compute_chart(engine, inputs.model_dump(exclude_unset=True, exclude_none=True))
+    except ChartInputError as exc:
+        if exc.zones:
+            return JSONResponse({"detail": str(exc), "zones": exc.zones}, status_code=422, headers=NO_STORE)
         raise HTTPException(422, str(exc), headers=NO_STORE) from None
-    except (ValueError, KeyError, TypeError, OverflowError, RuntimeError):
-        raise HTTPException(422, "请核对该系统的时间、地点与排盘参数") from None
     ticket = None
     if prepare:
         ticket = secrets.token_urlsafe(32)
@@ -125,7 +166,32 @@ def _event(name, data):
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def _stream(packet, request):
+class ConsultationStream(StreamingResponse):
+    """Watch the socket even when the worker is waiting for a CLI response."""
+
+    def __init__(self, packet: ChartPacket, request: Consult):
+        self.cancelled = Event()
+        super().__init__(_stream(packet, request, self.cancelled), media_type="text/event-stream",
+                         headers={**NO_STORE, "X-Accel-Buffering": "no"})
+
+    async def __call__(self, scope, receive, send):
+        async def watch():
+            await self.listen_for_disconnect(receive)
+            self.cancelled.set()
+
+        async with asyncio.TaskGroup() as group:
+            listener = group.create_task(watch())
+            try:
+                await self.stream_response(send)
+            except OSError:
+                # A closed socket can also be reported by ASGI's send().
+                pass
+            finally:
+                self.cancelled.set()
+                listener.cancel()
+
+
+def _stream(packet: ChartPacket, request: Consult, cancelled: Event):
     try:
         with TemporaryDirectory() as folder:
             council = Council(registry.get(packet.system), Path(folder), packet)
@@ -133,18 +199,20 @@ def _stream(packet, request):
                 (Path(folder) / "gemini_round1.json").write_text(
                     json.dumps(request.primary, ensure_ascii=False), encoding="utf-8")
             yield _event("round1", {"mode": request.mode})
-            result = {"round1": council.round1(request.mode)}
+            result = {"round1": council.round1(request.mode, cancelled=cancelled)}
             if request.mode == "council":
                 yield _event("compare", {})
                 result["comparison"] = council.compare(request.force_round2)
                 if result["comparison"]["needs_round2"]:
                     yield _event("round2", {})
-                    result["round2"] = council.round2(request.force_round2)
+                    result["round2"] = council.round2(request.force_round2, cancelled=cancelled)
             if request.report:
                 result["report_html"] = render_html(packet.system, packet.chart_data,
                                                     diagnoses=council.read_results())
             yield _event("done", result)
     except (OSError, ValueError, RuntimeError, jsonschema.ValidationError):
+        if cancelled.is_set():
+            return
         yield _event("error", {"message": "会诊未完成，请检查模型可用性、网络与结构校验。"})
 
 
@@ -169,5 +237,4 @@ def consult(request: Consult):
         _purge()
         if not _tickets.pop(request.ticket, None):
             raise HTTPException(404, "凭证已使用或过期")
-    return StreamingResponse(_stream(packet, request), media_type="text/event-stream",
-                             headers={**NO_STORE, "X-Accel-Buffering": "no"})
+    return ConsultationStream(packet, request)

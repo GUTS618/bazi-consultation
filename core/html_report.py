@@ -29,9 +29,17 @@ def _bazi(data):
     year = data["focus_liunian"]
     tombs = "、".join(_e(t["position_label"] + t["pillar"] + " · " + t["tomb_type"])
                      for t in data["tombs"]["present_tombs"]) or "原局及当前岁运未见四墓库地支"
+    life = data["longevity"]["day_stem_on_branches"]
+    stages = "　".join(_e(life[key]["pillar"] + " · " + life[key]["traditional"])
+                        for key in ("year", "month", "day", "hour"))
+    stars = "".join(f'<li>{_e(star["name"])} · {_e(star["position_label"])}　{_e(star["basis"])}</li>'
+                    for star in data["shensha"]["items"])
     return ('<div class="pillars">' + "".join(boxes) + '</div>'
-            f'<p>{icon("sprout")}大运　{_e(luck.get("pillar", "未定"))}　／　{_e(year["year"])} 流年　{_e(year["pillar"])}</p>'
-            f'<p>{icon("chest")}四墓库　{tombs}</p>')
+            f'<p>大运　{_e(luck.get("pillar", "未定"))}　／　{_e(year["year"])} 流年　{_e(year["pillar"])}</p>'
+            f'<p>{icon("sprout")}日主十二长生　{stages}</p>'
+            f'<p>{icon("chest")}四墓库　{tombs}</p>'
+            f'<details><summary>{icon("scroll")}神煞与查取依据</summary>'
+            f'<ul>{stars or "<li>本盘未列出神煞</li>"}</ul></details>')
 
 
 def _ziwei(data):
@@ -138,7 +146,7 @@ def _tarot(data):
     cards = []
     for i, c in enumerate(data["cards"], 1):
         face = "正位" if c["orientation"] == "upright" else "逆位"
-        cards.append(f'<article class="card" style="--tone:{COLORS[c["element"]]}">'
+        cards.append(f'<article class="card" style="--tone:{COLORS[c["element"]]};--order:{i}">'
                      f'<small>{i:02}　{_e(c["position"])}</small><div class="medallion">{_e(c["element"])}</div>'
                      f'<h3>{_e(c["name"])}</h3><b>{face}</b>　权重 {_e(c["weight"])}'
                      f'<p>{_e(c["meaning"])}</p></article>')
@@ -286,6 +294,10 @@ section.question{padding:15px 24px;border-left:4px solid #ad6444}
 .night .yao path{stroke:#b4eadb}.night .yao path[stroke="#b54834"]{stroke:#ff967b}
 .night .wheel text{fill:#f9e5b5}.night .planet rect{fill:#313961}
 .night .planet[aria-pressed=true] rect{fill:#854d58}.night .aspect{filter:brightness(1.9)}
+@media(prefers-reduced-motion:no-preference){
+ .card{animation:reveal .48s ease-out backwards;animation-delay:calc(var(--order)*65ms)}
+ @keyframes reveal{from{opacity:0;transform:perspective(600px) rotateY(88deg)}}
+}
 @keyframes breathe{50%{transform:translateY(-3px)}}
 @media(max-width:560px){
  main{margin:16px auto;width:94%}header{padding:10px 8px 0;gap:5px}.hero{width:34%;align-self:center}

@@ -29,6 +29,7 @@ function updateCast(){
 }
 function clearResult(){
   report=ticket=null;
+  $('#zone-options').replaceChildren();
   result.hidden=true;
   $('iframe').removeAttribute('srcdoc');
   $('#status').textContent=$('#phase').textContent=$('#facts').textContent=$('#response').textContent='';
@@ -99,9 +100,14 @@ function payload(){
   if(['coins','time'].includes(cast)) values.method=cast;
   return values;
 }
-async function post(url,body){
-  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!res.ok) throw Error((await res.json()).detail||'请求失败，请检查输入。');
+async function post(url,body,signal){
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+  if(!res.ok){
+    const {detail,zones}=await res.json();
+    const error=new Error(detail||'请求失败，请检查输入。');
+    error.zones=zones;
+    throw error;
+  }
   return res;
 }
 function display(doc){
@@ -126,7 +132,20 @@ chart.onsubmit=async e=>{
     result.hidden=false;
     $('#status').textContent='';
     result.scrollIntoView({block:'start'});
-  }catch(err){$('#status').textContent=err.message}
+  }catch(err){
+    $('#status').textContent=err.message;
+    for(const zone of err.zones||[]){
+      const option=document.createElement('button');
+      option.textContent=zone;
+      option.onclick=()=>{
+        chart.elements.zone.value=zone;
+        $('#zone-options').replaceChildren();
+        $('#status').textContent='时区已填入，请确认后重新排盘。';
+        chart.elements.zone.focus();
+      };
+      $('#zone-options').append(option);
+    }
+  }
   finally{setBusy(false);$('#ritual').classList.remove('rolling')}
 };
 $('#download').onclick=()=>{
@@ -178,11 +197,22 @@ model.onsubmit=async e=>{
   setBusy(true);
   $('progress').value=0;
   $('progress').hidden=false;
+  const controller=new AbortController();
+  $('#cancel').hidden=false;
+  $('#cancel').onclick=()=>controller.abort();
   $('#phase').textContent='校验会诊凭证…';
   try{
-    const res=await post('/consult',data);
+    const res=await post('/consult',data,controller.signal);
     ticket=null;
     await stream(res);
-  }catch(err){$('#phase').textContent=err.message}
-  finally{setBusy(false)}
+  }catch(err){
+    if(controller.signal.aborted){
+      ticket=null;
+      $('#phase').textContent='已取消会诊。排盘保留，可继续下载。';
+    }else $('#phase').textContent=err.message;
+  }finally{
+    $('#cancel').hidden=true;
+    $('#cancel').onclick=null;
+    setBusy(false);
+  }
 };
