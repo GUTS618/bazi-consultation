@@ -1,7 +1,7 @@
 'use strict';
 const $ = sel => document.querySelector(sel);
-const chart=$('#chart'), model=$('#model'), fields=$('#fields'), result=$('#result');
-let system, ticket, report, busy=false;
+const chart=$('#chart'), fields=$('#fields'), result=$('#result');
+let system, report, busy=false, consultation=null;
 const buttons=document.querySelectorAll('.choice');
 const birth = '<label class="wide">出生时间<input name="solar" type="datetime-local" required></label>';
 const gender = '<label>性别<select name="gender"><option value="male">男</option><option value="female">女</option></select></label>';
@@ -28,15 +28,12 @@ function updateCast(){
   $('#submit span:last-child').textContent=kind==='coins'?'摇三枚铜钱':'开始起卦';
 }
 function clearResult(){
-  report=ticket=null;
+  report=null;
   $('#zone-options').replaceChildren();
   result.hidden=true;
   $('iframe').removeAttribute('srcdoc');
-  $('#status').textContent=$('#phase').textContent=$('#facts').textContent=$('#response').textContent='';
-  model.reset();
-  $('#blind').hidden=true;
-  $('progress').hidden=true;
-  $('#advice').open=false;
+  $('#status').textContent=$('#facts').textContent='';
+  consultation?.reset();
 }
 function choose(button){
   if(busy || system===button.dataset.system) return;
@@ -86,7 +83,7 @@ $('#theme').onclick=e=>{
 $('#help').onclick=()=>$('dialog').showModal();
 function setBusy(value){
   busy=value;
-  [...buttons,...chart.elements,...model.elements].forEach(el=>el.disabled=value);
+  [...buttons,...chart.elements,...(consultation?.form.elements ?? [])].forEach(el=>el.disabled=value);
 }
 function payload(){
   const values={};
@@ -123,10 +120,10 @@ chart.onsubmit=async e=>{
   $('#ritual').classList.add('rolling');
   $('#status').textContent='正在排盘…';
   try{
-    const [res]=await Promise.all([post('/chart/'+system+'?prepare=true&report=true',data),
+    const [res]=await Promise.all([post('/chart/'+system+'?{{query}}',data),
       new Promise(resolve=>setTimeout(resolve,$('#ritual').hidden?0:850))]);
     const packet=await res.json();
-    ticket=packet.ticket;
+    consultation?.prepare(packet);
     $('#facts').textContent=packet.chart_md;
     display(packet.report_html);
     result.hidden=false;
@@ -155,64 +152,4 @@ $('#download').onclick=()=>{
   a.download='report.html';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
-};
-model.onchange=()=>{$('#blind').hidden=model.elements.mode.value!=='council'};
-async function stream(res){
-  const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer='';
-  const progress=$('progress');
-  const stages={round1:[1,'独立初诊'],compare:[2,'核对分歧'],round2:[3,'交叉质询'],done:[4,'会诊完成']};
-  while(true){
-    const {value,done}=await reader.read();
-    if(done)throw Error('连接已中断，请检查服务。');
-    buffer+=value;
-    const events=buffer.split('\n\n');
-    buffer=events.pop();
-    for(const event of events){
-      const [line,raw]=event.split('\n');
-      const tag=line.slice(7), data=JSON.parse(raw.slice(6));
-      if(tag==='error')throw Error(data.message);
-      const [step,title]=stages[tag];
-      progress.value=step;
-      $('#phase').textContent=title;
-      if(tag==='done'){
-        display(data.report_html);
-        delete data.report_html;
-        $('#response').textContent=JSON.stringify(data,null,2);
-        return;
-      }
-    }
-  }
-}
-model.onsubmit=async e=>{
-  e.preventDefault();
-  if(busy)return;
-  const mode=model.elements.mode.value;
-  if(!ticket){$('#phase').textContent='凭证已使用，请重新排盘。';return}
-  const data={mode,ticket,report:true};
-  if(mode==='council'){
-    try{data.primary=JSON.parse($('textarea').value)}
-    catch{$('#phase').textContent='请粘贴有效的初诊 JSON。';return}
-  }
-  setBusy(true);
-  $('progress').value=0;
-  $('progress').hidden=false;
-  const controller=new AbortController();
-  $('#cancel').hidden=false;
-  $('#cancel').onclick=()=>controller.abort();
-  $('#phase').textContent='校验会诊凭证…';
-  try{
-    const res=await post('/consult',data,controller.signal);
-    ticket=null;
-    await stream(res);
-  }catch(err){
-    if(controller.signal.aborted){
-      ticket=null;
-      $('#phase').textContent='已取消会诊。排盘保留，可继续下载。';
-    }else $('#phase').textContent=err.message;
-  }finally{
-    $('#cancel').hidden=true;
-    $('#cancel').onclick=null;
-    setBusy(false);
-  }
 };

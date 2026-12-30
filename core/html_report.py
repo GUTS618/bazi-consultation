@@ -6,6 +6,7 @@ from pathlib import Path
 
 from engines.astrology import SIGNS
 from core.pixel_assets import ROLES, portrait, icon
+from core.reading_guide import reading_guide
 
 TITLES = {"bazi": "八字四柱", "ziwei": "紫微斗数", "liuyao": "六爻纳甲",
           "astrology": "西方占星", "tarot": "韦特塔罗", "cross": "三盘合参"}
@@ -168,7 +169,7 @@ def _comparison(alignment):
             f'<th>大运 / 大限 / 返照</th></tr></thead><tbody>{body}</tbody></table></section>')
 
 
-def _consult(diagnoses):
+def _review(system, data, diagnoses):
     titles = {"gemini_round1": "主模型初诊", "codex_round1": "独立初诊", "comparison": "分歧核对",
               "codex_round2": "二轮复核", "gemini_round2": "主模型复核", "codex_fast": "快速解读"}
     details, anchors = [], []
@@ -179,12 +180,14 @@ def _consult(diagnoses):
         body = _e(json.dumps(d, ensure_ascii=False, indent=2))
         details.append(f'<details><summary>{title}</summary><pre>{body}</pre></details>')
         anchors.extend(d.get("verification_anchors", []))
+    heading = icon("balance") + "会诊记录"
     if not details:
-        details.append("<p>未附会诊记录，本页仅展示排盘事实。</p>")
+        heading = icon("scroll") + "本盘导读"
+        details = [f"<p>{_e(note)}</p>" for note in reading_guide(system, data)]
     if not anchors:
         anchors = ["已核对原始输入与时间口径", "已将可验证事实与个人解释分开记录"]
     checks = "".join(f'<label><input type="checkbox"> {_e(a)}</label>' for a in dict.fromkeys(anchors))
-    return (f'<section><h2>{icon("balance")}会诊记录</h2>' + "".join(details) +
+    return (f'<section><h2>{heading}</h2>' + "".join(details) +
             f'<h3>{icon("seal")}验盘核对</h3>{checks}<small>勾选仅在当前页面有效。</small></section>')
 
 
@@ -209,7 +212,7 @@ def render_html(system, data, *, diagnoses=None):
  style="background-image:url({portrait(system)})"></div><div><small>✦　{role.intro}　·　{role.name}</small>
 <h1>{title}</h1><div class="quote">{icon(role.icon)}{role.greeting}</div></div></header>
 {f'<section class="question">{question}</section>' if question else ''}
-{''.join(sections)}{extra}{_consult(diagnoses or {})}
+{''.join(sections)}{extra}{_review(system, data, diagnoses or {})}
 <footer>{icon("shield")}仅供文化交流与自我反思，不能预测必然结果。医疗、投资请咨询相应专业人士；心理危机请及时联系当地急救或专业支持。分享前请核对敏感信息。</footer>
 </main><script>{SCRIPT}</script></body></html>'''
 

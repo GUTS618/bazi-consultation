@@ -21,7 +21,7 @@ from core.html_report import render_html
 from core.pixel_assets import ROOT
 from core.protocol import ChartPacket, EngineRegistry
 from interfaces.chart_input import ChartInputError, compute_chart
-from interfaces.workshop import home
+from interfaces.workshop import POLICY, home
 
 app = FastAPI(title="多术数排盘", docs_url=None, redoc_url=None)
 registry = EngineRegistry()
@@ -117,10 +117,7 @@ def _purge():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    policy = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-              "img-src 'self' data:; connect-src 'self'; frame-src 'self'; "
-              "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-    return HTMLResponse(home(), headers={**NO_STORE, "Content-Security-Policy": policy})
+    return HTMLResponse(home(), headers={**NO_STORE, "Content-Security-Policy": POLICY})
 
 
 @app.get("/sky.png")

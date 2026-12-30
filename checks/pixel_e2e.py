@@ -79,13 +79,14 @@ def offline(page, root, width, captures):
             page.screenshot(path=captures/f"{key}-{width}.png", full_page=True)
 
 
-def online(page, url, width, captures):
+def online(page, url, width, captures, *, standalone=False):
     assert page.goto(url).status == 200
     assert page.request.get(url+"/health").status == 200
     assert page.locator(".choice").count() == 6
     assert page.locator(".art img").evaluate_all("els=>els.every(e=>e.naturalWidth>0)")
     if captures:
-        page.screenshot(path=captures/f"home-{width}.png", full_page=True)
+        prefix = "standalone" if standalone else "home"
+        page.screenshot(path=captures/f"{prefix}-{width}.png", full_page=True)
     page.locator("#help").click()
     page.keyboard.press("Escape")
     page.locator("#theme").click()
@@ -118,7 +119,12 @@ def online(page, url, width, captures):
         assert download.value.suggested_filename == "report.html"
         assert download.value.path().read_text(encoding="utf-8") == page.locator("iframe").get_attribute("srcdoc")
         assert_layout(page)
-        if key == "tarot":
+        if standalone:
+            assert "本地版" in page.title() and not page.locator("#advice").count()
+            assert "ticket" not in chart.value.json()
+            assert "本盘导读" in frame.locator("body").inner_text()
+            assert "会诊" not in frame.locator("body").inner_text()
+        elif key == "tarot":
             page.click("#advice summary")
             page.check('[value=council]')
             assert page.locator("textarea").is_visible()
@@ -135,15 +141,28 @@ def online(page, url, width, captures):
 
 def run(root, captures):
     generate(root)
+    run_server(root, captures, standalone=False)
+    run_server(root, captures, standalone=True)
+
+
+def run_server(root, captures, *, standalone):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = str(sock.getsockname()[1])
     url = "http://127.0.0.1:" + port
     # Exercise real missing-CLI handling without sending inputs to a paid external model.
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PATH="")
-    server = subprocess.Popen([sys.executable, "-m", "uvicorn", "interfaces.web_api:app",
-                               "--host", "127.0.0.1", "--port", port, "--no-access-log"],
-                              env=env, cwd=ROOT, encoding="utf-8")
+    if standalone:
+        env.pop("PYTHONPATH", None)
+        python = subprocess.check_output(
+            ["uv", "run", "--offline", "--frozen", "python", "-c", "import sys;print(sys.executable)"],
+            cwd=ROOT, env={k:v for k,v in os.environ.items() if k != "PYTHONPATH"},
+            encoding="utf-8").strip()
+        command = [python, "-m", "interfaces.local_app", "--port", port]
+    else:
+        command = [sys.executable, "-m", "uvicorn", "interfaces.web_api:app",
+                   "--host", "127.0.0.1", "--port", port, "--no-access-log"]
+    server = subprocess.Popen(command, env=env, cwd=ROOT, encoding="utf-8")
     try:
         for _ in range(100):
             if server.poll() is not None:
@@ -159,7 +178,7 @@ def run(root, captures):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
             for width in (1280, 375):
-                for local in (True, False):
+                for local in ((False,) if standalone else (True, False)):
                     errors = []
                     page = browser.new_page(viewport={"width":width, "height":900}, offline=local,
                                             reduced_motion="reduce")
@@ -171,10 +190,10 @@ def run(root, captures):
                     if local:
                         offline(page,root,width,captures)
                     else:
-                        online(page,url,width,captures)
+                        online(page, url, width, captures, standalone=standalone)
                     assert not errors, errors
                     page.close()
-                    print("offline" if local else "online", width, "6/6 passed", flush=True)
+                    print("offline" if local else "standalone" if standalone else "online", width, "6/6 passed", flush=True)
             browser.close()
     finally:
         server.terminate()

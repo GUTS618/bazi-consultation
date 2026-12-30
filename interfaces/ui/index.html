@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>星罗阁 · 六术排盘</title>
+<title>星罗阁 · {{edition}}</title>
 <link rel="icon" href="data:,">
 <style>{{style}}</style>
 </head>
@@ -17,7 +17,7 @@
 <main>
   <header>
     <h1><i></i>星罗万象<i></i></h1>
-    <p>选择一位引路人，开启你的排盘之旅</p>
+    <p>{{intro}}</p>
   </header>
   <div class="choices" role="group" aria-label="选择术数">{{choices}}</div>
   <section class="desk">
@@ -37,32 +37,16 @@
     <div class="bar"><h2>{{case}}排盘结果</h2><button id="download">↓ 下载离线报告</button></div>
     <iframe title="交互排盘报告" sandbox="allow-scripts"></iframe>
     <details><summary>查看排盘原文</summary><pre id="facts"></pre></details>
-    <details id="advice"><summary>{{seal}}模型会诊</summary>
-      <form id="model">
-        <div class="radios">
-          <label><input name="mode" type="radio" value="fast" checked>快速单模型</label>
-          <label><input name="mode" type="radio" value="council">双盲深度会诊</label>
-        </div>
-        <label id="blind" hidden>独立主模型的初诊 JSON
-          <textarea placeholder="请先用独立主模型按对应 Schema 完成初诊，model_role 为 gemini" rows="5"></textarea>
-        </label>
-        <label><input required type="checkbox" id="consent"> 我同意将排盘及问题发送给 Codex 会诊。凭证十分钟内有效，限用一次。</label>
-        <button type="submit" class="primary">开始会诊</button>
-      </form>
-      <button type="button" id="cancel" hidden>取消会诊</button>
-      <progress max="4" value="0" hidden></progress>
-      <p role="status" id="phase"></p>
-      <pre id="response"></pre>
-    </details>
+    {{consult}}
   </section>
-  <footer>{{privacy}}排盘在本机完成，模型会诊需另行授权。仅供文化交流与自我反思。</footer>
+  <footer>{{privacy}}{{notice}}仅供文化交流与自我反思。</footer>
 </main>
 <dialog>
   <form method="dialog"><button aria-label="关闭">×</button></form>
   <h2>{{help}}使用指南</h2>
   <p>选择上方角色切换术数。八字、紫微可用中国城市按东八区校时，也可用经纬度匹配当地时区。占星和三盘合参使用当地公历时间和经纬度，南纬、西经填负数。</p>
   <p>六爻默认一次摇出六爻，按初爻至上爻记录。塔罗每次重新抽取，请下载报告保存本次结果。</p>
-  <p>会诊位于排盘结果下方。深度会诊需先将排盘原文和对应的首轮 Schema 交给独立主模型，把生成的初诊 JSON 粘贴到会诊栏。确认授权后才会发送给 Codex。</p>
+  <p>{{guidance}}</p>
   <p>请勿依赖术数作医疗、投资决策。如遇心理危机，请及时联系当地急救或专业支持。</p>
 </dialog>
 <datalist id="cities">{{cities}}</datalist>

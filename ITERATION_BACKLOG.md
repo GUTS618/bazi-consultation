@@ -37,3 +37,9 @@
 - 通过真实 TCP 发起 SSE 后主动关闭客户端，验证服务结束等待中的命令进程。另用 Chromium 在 1280 和 375 两端输入重叠坐标，收到 422 后点选 Asia/Urumqi，再排盘均为 200。两端点击取消会诊后约 0.15 秒观察到测试进程退出，下载仍可用。这里只用长等待测试命令检查进程生命周期，无外部模型调用，也未伪造模型结果。
 - `python3 scripts/pixel_iteration.py --verify` 实测 164 项主测试、10 项宿主集成测试全部通过。宿主有 Starlette/httpx 弃用与 Pydantic Settings 前向类型两条警告。六类 CLI 真实生成 18 个文件，真实服务及断网浏览器双宽度共 24 项检查通过。扫描未发现常见隐私路径或凭据模式，未修改依赖及原 25 项验收文件。
 - 当前清单已完成。调度器无待办时只巡检，不调用模型、不产生提交。新增有证据的迭代需求可在本文件追加未勾选项。按授权范围，本次未执行 crontab 安装或外部部署。
+
+## 第四轮 · 无模型本地版
+
+- [x] 本地工作台和六类盘面导读。通过 `uv run --locked --no-dev python -m interfaces.local_app` 启动。只监听回环地址，独立运行，不提供会诊或签发凭证。原有 Web 会诊入口保留。未附会诊的报告按本盘数据生成读法和核对提示，提问只用作笔记。
+- `uv run pytest tests/test_local_app.py -q` 先复现本地服务缺失和空白导读。补齐真实 HTTP、跨源拒绝、请求大小、时区提示、六类盘面及转义测试。用 `python3 scripts/pixel_iteration.py --verify` 验证，主套件 173 passed，宿主 10 passed，保留原两条宿主警告。六类 CLI 各生成 JSON、Markdown 和 HTML。Chromium 在 1280 和 375 宽度下对离线报告、原版 Web 及独立本地版共 36 个场景验证通过，含下载、布局、外部请求及脚本异常检查。
+- 将仅含本地运行所需文件的源码包解压到临时目录，用已缓存依赖执行 `uv run --offline --locked --no-dev python -m interfaces.local_app --port 0`。未加载会诊模块和 FastAPI，六类排盘均返回 200，直接访问会诊接口返回 404。三盘示例报告断网换肤通过。未增加依赖，保留 ODbL 说明，原 25 项验收记录无改动。

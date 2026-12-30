@@ -1,0 +1,17 @@
+    <details id="advice"><summary>{{seal}}模型会诊</summary>
+      <form id="model">
+        <div class="radios">
+          <label><input name="mode" type="radio" value="fast" checked>快速单模型</label>
+          <label><input name="mode" type="radio" value="council">双盲深度会诊</label>
+        </div>
+        <label id="blind" hidden>独立主模型的初诊 JSON
+          <textarea placeholder="请先用独立主模型按对应 Schema 完成初诊，model_role 为 gemini" rows="5"></textarea>
+        </label>
+        <label><input required type="checkbox" id="consent"> 我同意将排盘及问题发送给 Codex 会诊。凭证十分钟内有效，限用一次。</label>
+        <button type="submit" class="primary">开始会诊</button>
+      </form>
+      <button type="button" id="cancel" hidden>取消会诊</button>
+      <progress max="4" value="0" hidden></progress>
+      <p role="status" id="phase"></p>
+      <pre id="response"></pre>
+    </details>
